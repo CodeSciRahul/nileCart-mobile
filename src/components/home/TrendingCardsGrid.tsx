@@ -8,12 +8,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ArrowRight, Flame, ImagePlus } from "lucide-react-native";
 import { GradientSurface } from "@/components/ui/GradientSurface";
+import { ResponsiveBannerImage } from "@/components/home/ResponsiveBannerImage";
 import { triggerHaptic } from "@/utils/haptics";
-import { resolveResponsiveImageUrl } from "@/utils/format";
 import { resolveStorefrontRoute } from "@/utils/deepLink";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { HomeSection } from "@/types/models";
@@ -25,7 +24,8 @@ type Props = {
 type TrendTile = {
   id: string;
   title: string;
-  image: string | null;
+  mobileImage?: unknown;
+  image?: unknown;
   link: string;
 };
 
@@ -44,14 +44,11 @@ function TrendingCardsGridComponent({ section }: Props) {
       rawItems.map((it, idx) => ({
         id: it._id || `trend-${idx}`,
         title: it.title || it.caption || `Trend ${idx + 1}`,
-        image: resolveResponsiveImageUrl({
-          mobileImage: it.mobileImage,
-          image: it.image,
-          preferMobile: !isTablet,
-        }),
+        mobileImage: it.mobileImage,
+        image: it.image,
         link: it.link || section?.ctaLink || "/shop/all",
       })),
-    [isTablet, rawItems, section?.ctaLink]
+    [rawItems, section?.ctaLink]
   );
 
   const keyExtractor = useCallback((item: TrendTile) => item.id, []);
@@ -71,39 +68,37 @@ function TrendingCardsGridComponent({ section }: Props) {
         ]}
       >
         <View style={styles.mediaBox}>
-          {item.image ? (
-            <>
-              <Image
-                source={{ uri: item.image }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={200}
-                recyclingKey={`trend-${item.id}`}
-              />
-              <GradientSurface
-                colors={gradients.scrimDark}
-                direction="vertical"
-                style={styles.scrim}
-              />
-              <View style={styles.overlayBottom} pointerEvents="none">
-                <Text style={styles.overlayTitle} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                <View style={styles.exploreRow}>
-                  <Text style={styles.exploreText}>Explore edit</Text>
-                  <ArrowRight size={11} color={colors.brandYellow} strokeWidth={2.4} />
+          <ResponsiveBannerImage
+            mobileImage={item.mobileImage}
+            image={item.image}
+            preferMobile
+            alt={item.title}
+            transition={200}
+            recyclingKeyPrefix={`trend-${item.id}`}
+            renderFallback={() => (
+              <View style={styles.placeholder}>
+                <View style={styles.placeholderIcon}>
+                  <ImagePlus size={18} color={colors.brandStone} strokeWidth={1.6} />
                 </View>
+                <Text style={styles.placeholderLabel}>{item.title}</Text>
               </View>
-            </>
-          ) : (
-            <View style={styles.placeholder}>
-              <View style={styles.placeholderIcon}>
-                <ImagePlus size={18} color={colors.brandStone} strokeWidth={1.6} />
+            )}
+          >
+            <GradientSurface
+              colors={gradients.scrimDark}
+              direction="vertical"
+              style={styles.scrim}
+            />
+            <View style={styles.overlayBottom} pointerEvents="none">
+              <Text style={styles.overlayTitle} numberOfLines={2}>
+                {item.title}
+              </Text>
+              <View style={styles.exploreRow}>
+                <Text style={styles.exploreText}>Explore edit</Text>
+                <ArrowRight size={11} color={colors.brandYellow} strokeWidth={2.4} />
               </View>
-              <Text style={styles.placeholderLabel}>{item.title}</Text>
             </View>
-          )}
+          </ResponsiveBannerImage>
         </View>
       </Pressable>
     ),

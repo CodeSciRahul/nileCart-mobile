@@ -65,11 +65,13 @@ export function HomeScreen() {
   const homeQuery = useQuery({
     queryKey: queryKeys.home("mobile"),
     queryFn: () => getHome("mobile"),
+    staleTime: 30_000,
   });
 
   const bannersFallbackQuery = useQuery({
     queryKey: queryKeys.banners("mobile"),
     queryFn: () => getBanners("mobile"),
+    staleTime: 30_000,
     enabled: Boolean(homeQuery.data) && !(homeQuery.data?.sections?.some((s) => s.type === "hero_banner" && s.data?.banners?.length)),
   });
 
@@ -309,10 +311,13 @@ export function HomeScreen() {
       setFilteredProducts(null);
     }
     homeQuery.refetch();
+    if (bannersFallbackQuery.isEnabled) {
+      bannersFallbackQuery.refetch();
+    }
     arrivalsQuery.refetch();
     picksQuery.refetch();
     categoriesQuery.refetch();
-  }, [activeGender, arrivalsQuery, categoriesQuery, homeQuery, picksQuery]);
+  }, [activeGender, arrivalsQuery, bannersFallbackQuery, categoriesQuery, homeQuery, picksQuery]);
 
   const refreshing =
     homeQuery.isRefetching ||

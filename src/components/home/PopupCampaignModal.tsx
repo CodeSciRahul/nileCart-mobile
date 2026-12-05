@@ -1,8 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { X } from "lucide-react-native";
-import { getImageUrl } from "@/utils/format";
+import { ResponsiveBannerImage } from "@/components/home/ResponsiveBannerImage";
 import { resolveStorefrontRoute } from "@/utils/deepLink";
 import { colors, radius, shadows, spacing, typography } from "@/theme";
 import type { HomePopup } from "@/types/models";
@@ -20,10 +19,9 @@ export function PopupCampaignModal({ popup, visible, onDismiss }: Props) {
   if (!popup || !visible) return null;
 
   const campaign = popup.data?.campaign;
-  const imageUri =
-    getImageUrl(campaign?.mobileImage) ||
-    getImageUrl(campaign?.image) ||
-    getImageUrl(popup.image);
+  const mobileImage = campaign?.mobileImage ?? popup.mobileImage;
+  const desktopImage = campaign?.image ?? popup.image;
+  const hasImageCandidate = Boolean(mobileImage || desktopImage);
   const title = campaign?.title || popup.title || "Special Campaign";
   const subtitle = campaign?.description || campaign?.subtitle || popup.subtitle;
   const ctaText = campaign?.ctaText || popup.ctaText || "Shop Now";
@@ -48,12 +46,16 @@ export function PopupCampaignModal({ popup, visible, onDismiss }: Props) {
             <X size={18} color={colors.foreground} strokeWidth={2.2} />
           </Pressable>
 
-          {imageUri ? (
-            <Image
-              source={{ uri: imageUri }}
-              style={styles.bannerImage}
-              contentFit="cover"
+          {hasImageCandidate ? (
+            <ResponsiveBannerImage
+              mobileImage={mobileImage}
+              image={desktopImage}
+              preferMobile
+              alt={title}
+              imageStyle={styles.bannerImage}
               transition={200}
+              recyclingKeyPrefix={`popup-${popup._id || popup.key || "campaign"}`}
+              renderFallback={() => null}
             />
           ) : null}
 

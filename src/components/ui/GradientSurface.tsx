@@ -20,6 +20,19 @@ const COORDS: Record<
   diagonal: { x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
 };
 
+const RGBA_RE =
+  /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9]*\.?[0-9]+)\s*\)$/i;
+
+function parseStopColor(stopColor: string): { color: string; opacity: number } {
+  const match = RGBA_RE.exec(stopColor.trim());
+  if (!match) {
+    return { color: stopColor, opacity: 1 };
+  }
+  const [, r, g, b, a] = match;
+  const opacity = Math.min(Math.max(Number(a), 0), 1);
+  return { color: `rgb(${r}, ${g}, ${b})`, opacity };
+}
+
 /**
  * Hardware-accelerated SVG linear gradient backdrop powered by react-native-svg.
  * Safe for both iOS & Android without requiring extra native linear-gradient linking.
@@ -53,14 +66,17 @@ export function GradientSurface({
             x2={coords.x2}
             y2={coords.y2}
           >
-            {colors.map((stopColor, index) => (
-              <Stop
-                key={`${gradientId}-${index}`}
-                offset={`${Math.round((index / stopCount) * 100)}%`}
-                stopColor={stopColor}
-                stopOpacity={1}
-              />
-            ))}
+            {colors.map((stopColor, index) => {
+              const parsed = parseStopColor(stopColor);
+              return (
+                <Stop
+                  key={`${gradientId}-${index}`}
+                  offset={`${Math.round((index / stopCount) * 100)}%`}
+                  stopColor={parsed.color}
+                  stopOpacity={parsed.opacity}
+                />
+              );
+            })}
           </LinearGradient>
         </Defs>
         <Rect

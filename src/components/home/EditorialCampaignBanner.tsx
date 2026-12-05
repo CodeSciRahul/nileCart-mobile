@@ -1,11 +1,10 @@
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Image } from "expo-image";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { ArrowRight, ImagePlus } from "lucide-react-native";
 import { GradientSurface } from "@/components/ui/GradientSurface";
+import { ResponsiveBannerImage } from "@/components/home/ResponsiveBannerImage";
 import { triggerHaptic } from "@/utils/haptics";
-import { resolveResponsiveImageUrl } from "@/utils/format";
 import { resolveStorefrontRoute } from "@/utils/deepLink";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { HomeSection } from "@/types/models";
@@ -26,18 +25,11 @@ type Props = {
  * disk caching, gradient CTAs, and crisp text contrast overlays.
  */
 function EditorialCampaignBannerComponent({ section, variant }: Props) {
-  const { width } = useWindowDimensions();
-
   if (!section || section.isActive === false) return null;
 
-  const isTablet = width >= 640;
   const campaign = section.data?.campaign;
-  const imageUri =
-    resolveResponsiveImageUrl({
-      mobileImage: campaign?.mobileImage ?? section.mobileImage,
-      image: campaign?.image ?? section.image,
-      preferMobile: !isTablet,
-    });
+  const mobileImage = campaign?.mobileImage ?? section.mobileImage;
+  const desktopImage = campaign?.image ?? section.image;
   const href = campaign?.ctaLink || section.ctaLink || "/shop/all";
   const ctaText = campaign?.ctaText || section.ctaText || "SHOP NOW";
 
@@ -85,23 +77,22 @@ function EditorialCampaignBannerComponent({ section, variant }: Props) {
           pressed && styles.pressed,
         ]}
       >
-        {imageUri ? (
-          <Image
-            source={{ uri: imageUri }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            transition={200}
-            recyclingKey={`campaign-${section.key || variant}`}
-          />
-        ) : (
-          <View style={styles.placeholder}>
-            <GradientSurface colors={gradients.creamSurface} direction="diagonal" />
-            <View style={styles.placeholderIcon}>
-              <ImagePlus size={20} color={colors.brandStone} strokeWidth={1.6} />
+        <ResponsiveBannerImage
+          mobileImage={mobileImage}
+          image={desktopImage}
+          preferMobile
+          alt={`${section.subtitle || ""} ${section.title || ""}`.trim()}
+          transition={200}
+          recyclingKeyPrefix={`campaign-${section.key || variant}`}
+          renderFallback={() => (
+            <View style={styles.placeholder}>
+              <GradientSurface colors={gradients.creamSurface} direction="diagonal" />
+              <View style={styles.placeholderIcon}>
+                <ImagePlus size={20} color={colors.brandStone} strokeWidth={1.6} />
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        />
 
         {variant === "bestsellers" ? (
           <View style={styles.rightHalfLockup} pointerEvents="none">

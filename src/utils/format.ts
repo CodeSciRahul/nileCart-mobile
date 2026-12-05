@@ -61,6 +61,48 @@ export function getImageUrl(
 }
 
 /**
+ * Returns deduplicated ordered image URLs for responsive platform rendering.
+ */
+export function getResponsiveImageCandidates({
+  mobileImage,
+  image,
+  preferMobile = true,
+}: {
+  mobileImage?: unknown;
+  image?: unknown;
+  preferMobile?: boolean;
+}): string[] {
+  const mobileUri = getImageUrl(mobileImage);
+  const desktopUri = getImageUrl(image);
+  const ordered = preferMobile
+    ? [mobileUri, desktopUri]
+    : [desktopUri, mobileUri];
+  const unique: string[] = [];
+  for (const uri of ordered) {
+    if (uri && !unique.includes(uri)) {
+      unique.push(uri);
+    }
+  }
+  return unique;
+}
+
+/**
+ * Returns true when a dedicated mobile image is configured and differs from the website image.
+ */
+export function hasDistinctMobileImage({
+  mobileImage,
+  image,
+}: {
+  mobileImage?: unknown;
+  image?: unknown;
+}): boolean {
+  const mobileUri = getImageUrl(mobileImage);
+  if (!mobileUri) return false;
+  const desktopUri = getImageUrl(image);
+  return mobileUri !== desktopUri;
+}
+
+/**
  * Resolves a mobile-cropped CMS asset first on portrait phones and
  * falls back cleanly to the website image when no mobile variant exists.
  */
@@ -73,9 +115,7 @@ export function resolveResponsiveImageUrl({
   image?: unknown;
   preferMobile?: boolean;
 }): string | null {
-  const mobileUri = getImageUrl(mobileImage);
-  const desktopUri = getImageUrl(image);
-  return preferMobile ? mobileUri || desktopUri : desktopUri || mobileUri;
+  return getResponsiveImageCandidates({ mobileImage, image, preferMobile })[0] ?? null;
 }
 
 export function getProductImageUrls(product: {

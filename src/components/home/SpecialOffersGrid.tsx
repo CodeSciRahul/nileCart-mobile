@@ -1,11 +1,10 @@
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ArrowRight, ImagePlus } from "lucide-react-native";
 import { GradientSurface } from "@/components/ui/GradientSurface";
+import { ResponsiveBannerImage } from "@/components/home/ResponsiveBannerImage";
 import { triggerHaptic } from "@/utils/haptics";
-import { resolveResponsiveImageUrl } from "@/utils/format";
 import { resolveStorefrontRoute } from "@/utils/deepLink";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { HomeSection } from "@/types/models";
@@ -25,17 +24,13 @@ function SpecialOffersGridComponent({ section }: Props) {
   const rawItems = Array.isArray(section.items) ? section.items : [];
   if (!rawItems.length && !section.title) return null;
 
-  const isTablet = width >= 640;
   const cardWidth = Math.floor((width - spacing.md * 2 - spacing.md) / 2);
   const title = section.title || "Special Offers";
 
   const items = rawItems.map((item, idx) => ({
     id: item._id || `offer-${idx}`,
-    image: resolveResponsiveImageUrl({
-      mobileImage: item.mobileImage,
-      image: item.image,
-      preferMobile: !isTablet,
-    }),
+    mobileImage: item.mobileImage,
+    image: item.image,
     caption: item.caption || item.title || `Offer ${idx + 1}`,
     kicker: item.kicker || "SPECIAL",
     price: item.price || "",
@@ -85,55 +80,53 @@ function SpecialOffersGridComponent({ section }: Props) {
             ]}
           >
             <View style={styles.mediaBox}>
-              {tile.image ? (
-                <>
-                  <Image
-                    source={{ uri: tile.image }}
-                    style={StyleSheet.absoluteFill}
-                    contentFit="cover"
-                    cachePolicy="memory-disk"
-                    transition={200}
-                    recyclingKey={`offer-${tile.id}`}
-                  />
-                  <GradientSurface
-                    colors={gradients.scrimDark}
-                    direction="vertical"
-                    style={styles.scrim}
-                  />
-                  <View style={styles.kickerPill} pointerEvents="none">
-                    <GradientSurface
-                      colors={gradients.yellowCta}
-                      direction="horizontal"
-                      borderRadius={radius.full}
-                    />
-                    <Text style={styles.kickerText} numberOfLines={1}>
-                      {tile.kicker}
-                    </Text>
-                  </View>
-
-                  <View style={styles.bottomOverlay} pointerEvents="none">
-                    {tile.price ? (
-                      <Text style={styles.priceOverlay} numberOfLines={1}>
-                        {tile.price}
-                      </Text>
-                    ) : null}
-                    <View style={styles.shopChip}>
-                      <Text style={styles.shopChipText}>Shop Now</Text>
-                      <ArrowRight size={11} color={colors.white} strokeWidth={2.3} />
+              <ResponsiveBannerImage
+                mobileImage={tile.mobileImage}
+                image={tile.image}
+                preferMobile
+                alt={tile.caption}
+                transition={200}
+                recyclingKeyPrefix={`offer-${tile.id}`}
+                renderFallback={() => (
+                  <View style={styles.placeholder}>
+                    <View style={styles.placeholderIcon}>
+                      <ImagePlus size={18} color={colors.brandStone} strokeWidth={1.6} />
                     </View>
+                    <Text style={styles.kickerDark}>{tile.kicker}</Text>
+                    {tile.price ? (
+                      <Text style={styles.pricePlaceholder}>{tile.price}</Text>
+                    ) : null}
                   </View>
-                </>
-              ) : (
-                <View style={styles.placeholder}>
-                  <View style={styles.placeholderIcon}>
-                    <ImagePlus size={18} color={colors.brandStone} strokeWidth={1.6} />
-                  </View>
-                  <Text style={styles.kickerDark}>{tile.kicker}</Text>
-                  {tile.price ? (
-                    <Text style={styles.pricePlaceholder}>{tile.price}</Text>
-                  ) : null}
+                )}
+              >
+                <GradientSurface
+                  colors={gradients.scrimDark}
+                  direction="vertical"
+                  style={styles.scrim}
+                />
+                <View style={styles.kickerPill} pointerEvents="none">
+                  <GradientSurface
+                    colors={gradients.yellowCta}
+                    direction="horizontal"
+                    borderRadius={radius.full}
+                  />
+                  <Text style={styles.kickerText} numberOfLines={1}>
+                    {tile.kicker}
+                  </Text>
                 </View>
-              )}
+
+                <View style={styles.bottomOverlay} pointerEvents="none">
+                  {tile.price ? (
+                    <Text style={styles.priceOverlay} numberOfLines={1}>
+                      {tile.price}
+                    </Text>
+                  ) : null}
+                  <View style={styles.shopChip}>
+                    <Text style={styles.shopChipText}>Shop Now</Text>
+                    <ArrowRight size={11} color={colors.white} strokeWidth={2.3} />
+                  </View>
+                </View>
+              </ResponsiveBannerImage>
             </View>
 
             <Text style={styles.caption} numberOfLines={2}>

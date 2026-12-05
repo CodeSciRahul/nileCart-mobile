@@ -1,5 +1,6 @@
 import { apiClient } from "@/api/client";
 import type {
+  Banner,
   HomeResponse,
   ProductDetailResponse,
   ProductsResponse,
@@ -11,7 +12,7 @@ export const getHome = (device: "mobile" | "desktop" = "mobile") =>
 export const getBanners = (device: "mobile" | "desktop" = "mobile") =>
   apiClient.get("/banners", {
     params: { device },
-  }) as Promise<{ success?: boolean; banners?: HomeResponse["sections"] }>;
+  }) as Promise<{ success?: boolean; banners?: Banner[] }>;
 
 export const getProducts = (params: Record<string, string | number | boolean> = {}) =>
   apiClient.get("/products", { params }) as Promise<ProductsResponse>;

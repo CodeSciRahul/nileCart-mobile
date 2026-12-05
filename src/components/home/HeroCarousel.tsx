@@ -13,8 +13,12 @@ import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ArrowRight, ChevronLeft, ChevronRight, ImagePlus, Tag } from "lucide-react-native";
 import { GradientSurface } from "@/components/ui/GradientSurface";
+import { ResponsiveBannerImage } from "@/components/home/ResponsiveBannerImage";
 import { triggerHaptic } from "@/utils/haptics";
-import { resolveResponsiveImageUrl } from "@/utils/format";
+import {
+  hasDistinctMobileImage,
+  resolveResponsiveImageUrl,
+} from "@/utils/format";
 import { resolveStorefrontRoute } from "@/utils/deepLink";
 import { useUiStore } from "@/store/uiStore";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
@@ -45,11 +49,17 @@ function HeroCarouselComponent({ banners, section }: Props) {
     () =>
       banners.filter(
         (b) =>
-          Boolean(resolveResponsiveImageUrl({ mobileImage: b.mobileImage, image: b.image, preferMobile: !isTablet })) ||
+          Boolean(
+            resolveResponsiveImageUrl({
+              mobileImage: b.mobileImage,
+              image: b.image,
+              preferMobile: true,
+            })
+          ) ||
           Boolean(b.ctaLink) ||
           Boolean(b.ctaHref)
       ),
-    [banners, isTablet]
+    [banners]
   );
 
   const slides: Banner[] = useMemo(
@@ -71,14 +81,19 @@ function HeroCarouselComponent({ banners, section }: Props) {
 
   const slideCount = slides.length;
   const safeActive = activeIndex % Math.max(1, slideCount);
-  const currentHasMobile = Boolean(slides[safeActive]?.mobileImage);
+  const currentHasMobile = hasDistinctMobileImage({
+    mobileImage: slides[safeActive]?.mobileImage,
+    image: slides[safeActive]?.image,
+  });
 
-  // Respect mobile poster aspect ratio when mobileImage exists, and cleanly balance fallback web banners.
+  // Respect mobile poster aspect ratio when a dedicated mobileImage exists, and preserve 16:9 framing for landscape website banner fallbacks.
   const heroHeight = isTablet
-    ? Math.round((slideWidth * 768) / 1376)
+    ? currentHasMobile
+      ? Math.min(Math.round(slideWidth * 0.68), 500)
+      : Math.round((slideWidth * 768) / 1376)
     : currentHasMobile
       ? Math.min(Math.round(slideWidth * 1.15), 460)
-      : Math.min(Math.round(slideWidth * 0.96), 380);
+      : Math.max(Math.round((slideWidth * 768) / 1376), 200);
 
   const goToSlide = useCallback(
     (nextIndex: number) => {
@@ -128,11 +143,6 @@ function HeroCarouselComponent({ banners, section }: Props) {
           scrollEventThrottle={16}
         >
           {slides.map((banner, index) => {
-            const uri = resolveResponsiveImageUrl({
-              mobileImage: banner.mobileImage,
-              image: banner.image,
-              preferMobile: !isTablet,
-            });
             const rawHref =
               banner.ctaHref ||
               banner.ctaLink ||
@@ -152,40 +162,38 @@ function HeroCarouselComponent({ banners, section }: Props) {
                 }}
                 style={{ width: slideWidth, height: heroHeight }}
               >
-                {uri ? (
-                  <>
-                    <Image
-                      source={{ uri }}
-                      style={StyleSheet.absoluteFill}
-                      contentFit="cover"
-                      cachePolicy="memory-disk"
-                      transition={220}
-                      priority={index === 0 ? "high" : "low"}
-                      recyclingKey={`hero-${banner._id || index}`}
-                    />
-                    <GradientSurface
-                      colors={gradients.scrimDark}
-                      direction="vertical"
-                      style={styles.bottomScrim}
-                    />
-                  </>
-                ) : (
-                  <View style={styles.placeholder}>
-                    <GradientSurface
-                      colors={gradients.obsidianPromo}
-                      direction="diagonal"
-                    />
-                    <View style={styles.placeholderIcon}>
-                      <ImagePlus size={24} color={colors.brandYellow} strokeWidth={1.7} />
+                <ResponsiveBannerImage
+                  mobileImage={banner.mobileImage}
+                  image={banner.image}
+                  preferMobile
+                  alt={banner.title || `Hero banner ${index + 1}`}
+                  transition={220}
+                  priority={index === 0 ? "high" : "low"}
+                  recyclingKeyPrefix={`hero-${banner._id || index}`}
+                  renderFallback={() => (
+                    <View style={styles.placeholder}>
+                      <GradientSurface
+                        colors={gradients.obsidianPromo}
+                        direction="diagonal"
+                      />
+                      <View style={styles.placeholderIcon}>
+                        <ImagePlus size={24} color={colors.brandYellow} strokeWidth={1.7} />
+                      </View>
+                      <Text style={styles.placeholderTitle}>
+                        {banner.title || "Hero Campaign Banner"}
+                      </Text>
+                      <Text style={styles.placeholderSub}>
+                        Tap to explore {rawHref}
+                      </Text>
                     </View>
-                    <Text style={styles.placeholderTitle}>
-                      {banner.title || "Hero Campaign Banner"}
-                    </Text>
-                    <Text style={styles.placeholderSub}>
-                      Tap to explore {rawHref}
-                    </Text>
-                  </View>
-                )}
+                  )}
+                >
+                  <GradientSurface
+                    colors={gradients.scrimDark}
+                    direction="vertical"
+                    style={styles.bottomScrim}
+                  />
+                </ResponsiveBannerImage>
               </Pressable>
             );
           })}
