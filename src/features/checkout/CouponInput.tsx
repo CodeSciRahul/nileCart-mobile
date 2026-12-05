@@ -12,7 +12,7 @@ import { useUiStore } from "@/store/uiStore";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { formatMoney } from "@/utils/format";
-import { colors, spacing, typography } from "@/theme";
+import { colors, radius, spacing, typography } from "@/theme";
 
 type AppliedCoupon = {
   code?: string;
@@ -184,8 +184,9 @@ const styles = StyleSheet.create({
   },
   applied: {
     borderWidth: 1,
-    borderColor: "rgba(255, 191, 0, 0.35)",
-    backgroundColor: "rgba(255, 245, 209, 0.7)",
+    borderColor: colors.warningBorder,
+    backgroundColor: colors.warningLight,
+    borderRadius: radius.md,
     padding: spacing.md,
     flexDirection: "row",
     alignItems: "flex-start",
@@ -195,9 +196,10 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 28,
     height: 28,
+    borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255, 191, 0, 0.25)",
+    backgroundColor: colors.amberMuted,
   },
   appliedEyebrow: {
     fontFamily: typography.fontFamily.bold,

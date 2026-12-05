@@ -1,5 +1,6 @@
 import { Platform, Share } from "react-native";
 import { formatMoney, getDiscountPercent } from "@/utils/format";
+import { getBrandName } from "@/utils/product";
 import type { Product, ProductVariant } from "@/types/models";
 
 /**
@@ -21,6 +22,7 @@ export type ProductShareOptions = {
   selectedVariant?: ProductVariant | null;
   colorCount?: number;
   sizes?: string[];
+  currency?: string;
 };
 
 export type ProductShareContent = {
@@ -52,9 +54,10 @@ export function buildProductShareContent({
   selectedVariant,
   colorCount = 0,
   sizes = [],
+  currency = "UGX",
 }: ProductShareOptions): ProductShareContent {
   const productUrl = getProductShareUrl(product.slug);
-  const brand = product.brand?.trim();
+  const brand = getBrandName(product.brand);
   const title = brand ? `${brand} — ${product.title}` : product.title;
 
   const price = selectedVariant?.price ?? product.price;
@@ -87,9 +90,9 @@ export function buildProductShareContent({
 
   // 3. Price details with discount / savings
   if (price != null) {
-    const formattedPrice = formatMoney(price);
+    const formattedPrice = formatMoney(price, currency);
     if (mrp && mrp > price && discount > 0) {
-      const formattedMrp = formatMoney(mrp);
+      const formattedMrp = formatMoney(mrp, currency);
       // WhatsApp strikethrough is ~text~
       lines.push(
         `💰 *Special Price: ${formattedPrice}* (MRP: ~${formattedMrp}~ · *${discount}% OFF* 🔥)`

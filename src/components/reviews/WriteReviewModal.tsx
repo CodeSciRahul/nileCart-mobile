@@ -139,7 +139,7 @@ export function WriteReviewModal({
         />
 
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.keyboardContainer}
         >
           <View style={styles.sheet}>

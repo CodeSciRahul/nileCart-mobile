@@ -9,6 +9,31 @@ export const getApiBaseUrl = () => {
   return trimSlash(fromEnv || "http://localhost:5000/api");
 };
 
+type UnauthorizedHandler = () => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/**
+ * Registers a callback invoked when an authenticated request fails with 401 (expired/invalid JWT)
+ * or account deactivation.
+ */
+export function registerUnauthorizedHandler(handler: UnauthorizedHandler) {
+  unauthorizedHandler = handler;
+}
+
+const AUTH_CREDENTIAL_PATHS = [
+  "/auth/login",
+  "/auth/lookup",
+  "/auth/send-otp",
+  "/auth/verify-otp",
+  "/auth/change-password",
+  "/auth/forgot-password/",
+];
+
+function isCredentialSubmissionUrl(url?: string): boolean {
+  if (!url) return false;
+  return AUTH_CREDENTIAL_PATHS.some((prefix) => url.includes(prefix));
+}
+
 export class ApiError extends Error implements ApiErrorShape {
   status?: number;
   data?: unknown;
@@ -43,6 +68,8 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<{ message?: string }>) => {
     const data = error.response?.data ?? {};
     const status = error.response?.status;
+    const requestUrl = error.config?.url;
+    const isAuthAttempt = isCredentialSubmissionUrl(requestUrl);
 
     let message = data.message;
 
@@ -50,7 +77,9 @@ apiClient.interceptors.response.use(
       if (!status && error.message === "Network Error") {
         message = "Unable to connect. Check your internet connection.";
       } else if (status === 401) {
-        message = "Session expired. Please sign in again.";
+        message = isAuthAttempt
+          ? "Invalid credentials. Please try again."
+          : "Session expired. Please sign in again.";
       } else if (status === 403) {
         message = "You don't have permission to perform this action.";
       } else if (status === 404) {
@@ -62,8 +91,14 @@ apiClient.interceptors.response.use(
       }
     }
 
-    if (status === 401) {
+    const accountDeactivated =
+      status === 403 &&
+      typeof data.message === "string" &&
+      data.message.toLowerCase().includes("deactivated");
+
+    if ((status === 401 && !isAuthAttempt) || accountDeactivated) {
       await setStoredToken(null);
+      unauthorizedHandler?.();
     }
 
     return Promise.reject(new ApiError(message, status, data));

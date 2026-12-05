@@ -30,4 +30,7 @@ export const queryKeys = {
   coupons: {
     active: ["coupons", "active"] as const,
   },
+  sellers: {
+    bySlug: (slug: string) => ["sellers", slug] as const,
+  },
 } as const;

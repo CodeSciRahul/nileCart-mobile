@@ -1,24 +1,67 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import { parseNilesCartUrl } from "@/utils/deepLink";
+import { parseNilesCartUrl, resolveDeepLinkTarget } from "@/utils/deepLink";
 import { useAuthStore } from "@/store/authStore";
+import { useUiStore } from "@/store/uiStore";
+import { buildAuthHref } from "@/utils/navigation";
 
 const DEDUPE_WINDOW_MS = 1500;
 
-// Routes that require user authentication
-const PROTECTED_PREFIXES = ["/account", "/checkout"];
-
 export function useDeepLinkHandler() {
+  const bootstrapped = useAuthStore((s) => s.bootstrapped);
+  const showToast = useUiStore((s) => s.showToast);
+
   const lastProcessedUrlRef = useRef<string | null>(null);
   const lastProcessedTimeRef = useRef<number>(0);
+  const pendingUrlRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    const handleDeepLink = (rawUrl: string | null) => {
+  const executeDeepLink = useCallback(
+    (rawUrl: string) => {
+      const parsed = parseNilesCartUrl(rawUrl);
+      if (!parsed) return;
+
+      const resolved = resolveDeepLinkTarget(parsed);
+
+      if (__DEV__) {
+        console.log("[DeepLink] Handling:", rawUrl, "->", resolved);
+      }
+
+      if (resolved.kind === "unsupported") {
+        showToast("That page isn't available in the app yet.");
+        router.replace(resolved.fallbackPathname as any);
+        return;
+      }
+
+      const { isAuthenticated } = useAuthStore.getState();
+      if (resolved.isProtected && !isAuthenticated) {
+        router.push(buildAuthHref(resolved.redirectPath));
+        return;
+      }
+
+      try {
+        if (resolved.params && Object.keys(resolved.params).length > 0) {
+          router.push({
+            pathname: resolved.pathname as any,
+            params: resolved.params,
+          });
+        } else {
+          router.push(resolved.pathname as any);
+        }
+      } catch (err) {
+        if (__DEV__) {
+          console.warn("[DeepLink] Navigation failed:", resolved.pathname, err);
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const queueOrHandleUrl = useCallback(
+    (rawUrl: string | null) => {
       if (!rawUrl) return;
 
       const now = Date.now();
-      // Deduplicate rapid duplicate events (e.g. initial URL + listener firing)
       if (
         lastProcessedUrlRef.current === rawUrl &&
         now - lastProcessedTimeRef.current < DEDUPE_WINDOW_MS
@@ -32,62 +75,39 @@ export function useDeepLinkHandler() {
       const parsed = parseNilesCartUrl(rawUrl);
       if (!parsed) return;
 
-      if (__DEV__) {
-        console.log("[DeepLink] Received URL:", rawUrl, "Parsed:", parsed);
-      }
-
-      // Check if route requires authentication
-      const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-        parsed.pathname.startsWith(prefix)
-      );
-
-      const isAuthenticated = useAuthStore.getState().isAuthenticated;
-
-      if (isProtected && !isAuthenticated) {
-        // Preserve destination for post-login redirection
-        const redirectParam = encodeURIComponent(parsed.pathname);
-        router.push(`/auth?redirect=${redirectParam}` as any);
+      if (!useAuthStore.getState().bootstrapped) {
+        pendingUrlRef.current = rawUrl;
         return;
       }
 
-      // Route to product detail if it's a product link
-      if (parsed.isProduct && parsed.slug) {
-        router.push({
-          pathname: "/product/[slug]",
-          params: { slug: parsed.slug },
-        } as any);
-        return;
-      }
+      executeDeepLink(rawUrl);
+    },
+    [executeDeepLink]
+  );
 
-      // General fallback navigation for valid routes
-      if (parsed.pathname && parsed.pathname !== "/") {
-        try {
-          router.push(parsed.pathname as any);
-        } catch (err) {
-          if (__DEV__) {
-            console.warn("[DeepLink] Could not navigate to path:", parsed.pathname, err);
-          }
-        }
-      }
-    };
-
-    // 1. Handle runtime incoming URL events (background -> foreground & foreground)
+  useEffect(() => {
     const subscription = Linking.addEventListener("url", (event) => {
-      handleDeepLink(event.url);
+      queueOrHandleUrl(event.url);
     });
 
-    // 2. Cold-start URL check (Expo Router usually handles this, but this guarantees fallback)
     Linking.getInitialURL()
       .then((initialUrl) => {
         if (initialUrl) {
-          handleDeepLink(initialUrl);
+          queueOrHandleUrl(initialUrl);
         }
       })
       .catch(() => undefined);
 
-    // 3. Clean up listener on unmount
     return () => {
       subscription.remove();
     };
-  }, []);
+  }, [queueOrHandleUrl]);
+
+  // Flush any cold-start deep link once auth bootstrap settles (prevents protected-route race condition).
+  useEffect(() => {
+    if (!bootstrapped || !pendingUrlRef.current) return;
+    const queuedUrl = pendingUrlRef.current;
+    pendingUrlRef.current = null;
+    executeDeepLink(queuedUrl);
+  }, [bootstrapped, executeDeepLink]);
 }

@@ -6,12 +6,12 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "nilescart",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF8F4"
+      "backgroundColor": "#FAF9F6"
     },
     "ios": {
       "supportsTablet": true,
@@ -41,6 +41,7 @@
       "package": "com.nilescart.mobile",
       "predictiveBackGestureEnabled": false,
       "permissions": [
+        "CAMERA",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
       ],
@@ -58,6 +59,66 @@
               "scheme": "https",
               "host": "www.nilescart.com",
               "pathPrefix": "/product"
+            },
+            {
+              "scheme": "https",
+              "host": "nilescart.com",
+              "pathPrefix": "/shop"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nilescart.com",
+              "pathPrefix": "/shop"
+            },
+            {
+              "scheme": "https",
+              "host": "nilescart.com",
+              "pathPrefix": "/search"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nilescart.com",
+              "pathPrefix": "/search"
+            },
+            {
+              "scheme": "https",
+              "host": "nilescart.com",
+              "pathPrefix": "/checkout"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nilescart.com",
+              "pathPrefix": "/checkout"
+            },
+            {
+              "scheme": "https",
+              "host": "nilescart.com",
+              "pathPrefix": "/account"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nilescart.com",
+              "pathPrefix": "/account"
+            },
+            {
+              "scheme": "https",
+              "host": "nilescart.com",
+              "pathPrefix": "/store"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nilescart.com",
+              "pathPrefix": "/store"
+            },
+            {
+              "scheme": "https",
+              "host": "nilescart.com",
+              "pathPrefix": "/collections"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nilescart.com",
+              "pathPrefix": "/collections"
             }
           ],
           "category": [

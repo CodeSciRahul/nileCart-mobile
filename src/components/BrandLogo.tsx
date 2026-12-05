@@ -1,40 +1,61 @@
-import { Image } from "expo-image";
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 import { router } from "expo-router";
+import { colors, typography } from "@/theme";
 
 type Props = {
   compact?: boolean;
+  variant?: "light" | "dark";
+  size?: "sm" | "md" | "lg";
   onPress?: () => void;
+  style?: StyleProp<TextStyle>;
 };
 
-export function BrandLogo({ compact = false, onPress }: Props) {
+const FONT_SIZES = {
+  sm: 22,
+  md: 26,
+  lg: 32,
+} as const;
+
+export function BrandLogo({
+  compact = false,
+  variant = "light",
+  size = "md",
+  onPress,
+  style,
+}: Props) {
+  const isDark = variant === "dark";
+
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="Nilescart home"
       onPress={onPress ?? (() => router.push("/(tabs)"))}
       hitSlop={8}
+      style={({ pressed }) => [pressed && styles.pressed]}
     >
-      <Image
-        source={
-          compact
-            ? require("../../assets/brand/nilescart_icon_light.png")
-            : require("../../assets/brand/nilescart_full_light.png")
-        }
-        style={compact ? styles.icon : styles.full}
-        contentFit="contain"
-      />
+      <Text
+        style={[
+          styles.wordmark,
+          {
+            fontSize: FONT_SIZES[size],
+            color: isDark ? colors.white : colors.black,
+          },
+          style,
+        ]}
+      >
+        {compact ? "Nc" : "Nilescart"}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  full: {
-    width: 140,
-    height: 36,
+  pressed: {
+    opacity: 0.85,
   },
-  icon: {
-    width: 40,
-    height: 32,
+  wordmark: {
+    fontFamily: typography.fontFamily.black,
+    letterSpacing: -1.1,
+    includeFontPadding: false,
   },
 });

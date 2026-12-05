@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { updateUserProfile } from "@/services/authService";
@@ -15,14 +19,17 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AvatarUpload } from "@/components/account/AvatarUpload";
+import { CustomerPasswordSection } from "@/components/account/CustomerPasswordSection";
 import { colors, radius, spacing, textStyles, typography } from "@/theme";
-import { KeyboardAvoidingView } from "react-native";
 
-const GENDERS = ["Male", "Female", "Other", "Prefer not to say"] as const;
+const GENDERS = ["Male", "Female", "Other"] as const;
 
 export default function ProfileRoute() {
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authLoading = useAuthStore((s) => s.loading);
+  const bootstrapped = useAuthStore((s) => s.bootstrapped);
   const setUser = useAuthStore((s) => s.setSession);
   const refreshProfile = useAuthStore((s) => s.refreshProfile);
   const showToast = useUiStore((s) => s.showToast);
@@ -45,9 +52,9 @@ export default function ProfileRoute() {
     mutationFn: () =>
       updateUserProfile({
         name: name.trim(),
-        mobileNumber: mobileNumber.trim() || undefined,
+        mobileNumber: mobileNumber.replace(/\D/g, "") || undefined,
         gender: gender || undefined,
-        birthday: birthday || undefined,
+        birthday: birthday.trim() || undefined,
       }),
     onSuccess: async (data) => {
       if (data.user) {
@@ -65,6 +72,31 @@ export default function ProfileRoute() {
     },
   });
 
+  const handleSaveProfile = () => {
+    if (!name.trim() || name.trim().length < 2) {
+      showToast("Please enter your full name (at least 2 characters).", "error");
+      return;
+    }
+    const cleanPhone = mobileNumber.replace(/\D/g, "");
+    if (cleanPhone && !/^[0-9]{10}$/.test(cleanPhone)) {
+      showToast("Enter a valid 10-digit mobile number.", "error");
+      return;
+    }
+    if (birthday.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(birthday.trim())) {
+      showToast("Use YYYY-MM-DD format for birthday.", "error");
+      return;
+    }
+    updateMutation.mutate();
+  };
+
+  if (!bootstrapped || authLoading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <EmptyState
@@ -76,10 +108,17 @@ export default function ProfileRoute() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.screen} 
-    contentContainerStyle={{paddingBottom: 180}}>
-
-      <ScrollView contentContainerStyle={[styles.content, {paddingBottom: 180}]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.screen}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing["4xl"] },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.kicker}>Profile</Text>
         <Text style={styles.heading}>Your details</Text>
 
@@ -138,8 +177,10 @@ export default function ProfileRoute() {
           title="Save changes"
           loading={updateMutation.isPending}
           disabled={updateMutation.isPending}
-          onPress={() => updateMutation.mutate()}
+          onPress={handleSaveProfile}
         />
+
+        <CustomerPasswordSection />
       </ScrollView>
     </KeyboardAvoidingView>
 
@@ -148,6 +189,12 @@ export default function ProfileRoute() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
   content: {
     padding: spacing.lg,
     gap: spacing.md,

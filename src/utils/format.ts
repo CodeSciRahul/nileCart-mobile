@@ -60,6 +60,24 @@ export function getImageUrl(
   return raw;
 }
 
+/**
+ * Resolves a mobile-cropped CMS asset first on portrait phones and
+ * falls back cleanly to the website image when no mobile variant exists.
+ */
+export function resolveResponsiveImageUrl({
+  mobileImage,
+  image,
+  preferMobile = true,
+}: {
+  mobileImage?: unknown;
+  image?: unknown;
+  preferMobile?: boolean;
+}): string | null {
+  const mobileUri = getImageUrl(mobileImage);
+  const desktopUri = getImageUrl(image);
+  return preferMobile ? mobileUri || desktopUri : desktopUri || mobileUri;
+}
+
 export function getProductImageUrls(product: {
   images?: Array<string | { url?: string | null }>;
 }): string[] {

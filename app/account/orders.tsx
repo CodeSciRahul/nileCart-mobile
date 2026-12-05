@@ -1,19 +1,29 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMemo } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
 import { ChevronRight, Package, ShoppingBag, Star } from "lucide-react-native";
 import { queryKeys } from "@/constants/queryKeys";
-import { getMyOrders } from "@/services/checkoutService";
+import { getMyOrders, getPaymentConfig } from "@/services/checkoutService";
 import { useAuthStore } from "@/store/authStore";
-import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/EmptyState";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { formatMoney, getOrderItemImage } from "@/utils/format";
 import { colors, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import { Button } from "@/components/ui/Button";
 import type { Order } from "@/types/models";
 
-// ─── Status helpers ────────────────────────────────────────────────────────────
 const STATUS_LABELS: Record<string, string> = {
   placed: "Placed",
   confirmed: "Confirmed",
@@ -29,13 +39,32 @@ type StatusStyle = { bg: string; text: string; border: string };
 
 function getStatusStyle(status: string): StatusStyle {
   const s = status?.toLowerCase();
-  if (s === "delivered")
-    return { bg: "rgba(34, 197, 94, 0.1)", text: "#15803D", border: "rgba(34, 197, 94, 0.2)" };
-  if (s === "cancelled" || s === "returned")
-    return { bg: colors.destructiveMuted, text: colors.destructive, border: colors.destructiveBorder };
-  if (s === "shipped" || s === "out_for_delivery")
-    return { bg: "rgba(59, 130, 246, 0.08)", text: "#1D4ED8", border: "rgba(59, 130, 246, 0.18)" };
-  return { bg: colors.amberMuted, text: "#92400E", border: colors.amberBorder };
+  if (s === "delivered") {
+    return {
+      bg: "rgba(34, 197, 94, 0.1)",
+      text: "#15803D",
+      border: "rgba(34, 197, 94, 0.2)",
+    };
+  }
+  if (s === "cancelled" || s === "returned") {
+    return {
+      bg: colors.destructiveMuted,
+      text: colors.destructive,
+      border: colors.destructiveBorder,
+    };
+  }
+  if (s === "shipped" || s === "out_for_delivery") {
+    return {
+      bg: "rgba(59, 130, 246, 0.08)",
+      text: "#1D4ED8",
+      border: "rgba(59, 130, 246, 0.18)",
+    };
+  }
+  return {
+    bg: colors.amberMuted,
+    text: "#92400E",
+    border: colors.amberBorder,
+  };
 }
 
 function formatOrderDate(dateStr?: string) {
@@ -47,15 +76,23 @@ function formatOrderDate(dateStr?: string) {
   });
 }
 
-// ─── Order Card ────────────────────────────────────────────────────────────────
-function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
+function OrderCard({
+  order,
+  currency,
+  onPress,
+}: {
+  order: Order;
+  currency: string;
+  onPress: () => void;
+}) {
   const status = order.orderStatus || order.status || "placed";
   const statusStyle = getStatusStyle(status);
   const statusLabel = STATUS_LABELS[status] || status;
 
   const firstItem = order.items?.[0];
   const moreCount = (order.items?.length ?? 0) - 1;
-  const itemWithImage = order.items?.find((it) => getOrderItemImage(it)) || firstItem;
+  const itemWithImage =
+    order.items?.find((it) => getOrderItemImage(it)) || firstItem;
   const thumbUri = getOrderItemImage(itemWithImage);
 
   return (
@@ -65,7 +102,6 @@ function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={`Order ${order.orderNumber || order._id}`}
     >
-      {/* Card Top: order number + status */}
       <View style={styles.cardHeader}>
         <View>
           <Text style={styles.cardOrderLabel}>ORDER</Text>
@@ -76,15 +112,20 @@ function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
             <Text style={styles.cardDate}>{formatOrderDate(order.createdAt)}</Text>
           ) : null}
         </View>
-        <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
-          <Text style={[styles.statusText, { color: statusStyle.text }]}>{statusLabel}</Text>
+        <View
+          style={[
+            styles.statusBadge,
+            { backgroundColor: statusStyle.bg, borderColor: statusStyle.border },
+          ]}
+        >
+          <Text style={[styles.statusText, { color: statusStyle.text }]}>
+            {statusLabel}
+          </Text>
         </View>
       </View>
 
-      {/* Divider */}
       <View style={styles.cardDivider} />
 
-      {/* Card Bottom: product thumb + title + price */}
       <View style={styles.cardBody}>
         <View style={styles.thumbWrap}>
           {thumbUri ? (
@@ -106,7 +147,9 @@ function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
             {firstItem?.title || firstItem?.product?.title || "Order items"}
           </Text>
           {moreCount > 0 ? (
-            <Text style={styles.moreItems}>+{moreCount} more item{moreCount > 1 ? "s" : ""}</Text>
+            <Text style={styles.moreItems}>
+              +{moreCount} more item{moreCount > 1 ? "s" : ""}
+            </Text>
           ) : null}
           <Text style={styles.paymentMethod}>
             {order.paymentMethod ? order.paymentMethod.toUpperCase() : "—"}
@@ -114,17 +157,18 @@ function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
         </View>
 
         <View style={styles.cardRight}>
-          <Text style={styles.cardTotal}>{formatMoney(order.total)}</Text>
+          <Text style={styles.cardTotal}>{formatMoney(order.total, currency)}</Text>
           <ChevronRight size={16} color={colors.brandStone} strokeWidth={1.75} />
         </View>
       </View>
 
-      {/* Delivered review prompt */}
       {status === "delivered" ? (
         <View style={styles.deliveredPromptRow}>
           <View style={styles.deliveredPromptLeft}>
             <Star size={12} color={colors.brandAmber} fill={colors.brandAmber} />
-            <Text style={styles.deliveredPromptText}>Delivered · Rate & review items</Text>
+            <Text style={styles.deliveredPromptText}>
+              Delivered · Rate & review items
+            </Text>
           </View>
           <ChevronRight size={13} color={colors.brandAmber} strokeWidth={2} />
         </View>
@@ -133,25 +177,46 @@ function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
   );
 }
 
-// ─── Main Screen ───────────────────────────────────────────────────────────────
-export default function OrdersRoute() {
+function OrdersContent() {
+  const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
-  const ordersQuery = useQuery({
-    queryKey: queryKeys.orders({ page: 1 }),
-    queryFn: () => getMyOrders({ page: 1 }),
+  const paymentConfigQuery = useQuery({
+    queryKey: queryKeys.payment.config,
+    queryFn: getPaymentConfig,
+    staleTime: 5 * 60 * 1000,
+  });
+  const currency = paymentConfigQuery.data?.currency || "UGX";
+
+  const ordersQuery = useInfiniteQuery({
+    queryKey: queryKeys.orders({ paginated: true }),
+    queryFn: ({ pageParam = 1 }) => getMyOrders({ page: pageParam, limit: 10 }),
     enabled: isAuthenticated,
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, allPages) => {
+      const current = lastPage.pagination?.page ?? allPages.length;
+      const totalPages = lastPage.pagination?.pages ?? 1;
+      return current < totalPages ? current + 1 : undefined;
+    },
   });
 
-  if (!isAuthenticated) {
-    return (
-      <EmptyState
-        title="Sign in to view orders"
-        actionLabel="Sign in"
-        onAction={() => router.push("/auth?redirect=%2Faccount%2Forders" as any)}
-      />
-    );
-  }
+  const orders = useMemo(() => {
+    const pages = ordersQuery.data?.pages || [];
+    const seen = new Set<string>();
+    const list: Order[] = [];
+    pages.forEach((p) => {
+      (p.orders || []).forEach((o) => {
+        if (!seen.has(o._id)) {
+          seen.add(o._id);
+          list.push(o);
+        }
+      });
+    });
+    return list;
+  }, [ordersQuery.data?.pages]);
+
+  const totalCount =
+    ordersQuery.data?.pages?.[0]?.pagination?.total ?? orders.length;
 
   if (ordersQuery.isLoading) {
     return (
@@ -170,17 +235,20 @@ export default function OrdersRoute() {
     );
   }
 
-  const orders = (ordersQuery.data?.orders || []) as Order[];
-
   if (!orders.length) {
     return (
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={styles.emptyContent}
+        contentContainerStyle={[
+          styles.emptyContent,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.pageKicker}>My Orders</Text>
-        <Text style={styles.pageSubtitle}>Track and review your recent purchases.</Text>
+        <Text style={styles.pageSubtitle}>
+          Track and review your recent purchases.
+        </Text>
         <View style={styles.emptyBox}>
           <View style={styles.emptyIconWrap}>
             <Package size={36} color={colors.brandAmber} strokeWidth={1.5} />
@@ -204,18 +272,54 @@ export default function OrdersRoute() {
       <FlashList
         data={orders}
         keyExtractor={(item) => item._id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing["2xl"] },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={ordersQuery.isRefetching && !ordersQuery.isFetchingNextPage}
+            onRefresh={() => {
+              void ordersQuery.refetch();
+            }}
+            tintColor={colors.brandAmber}
+          />
+        }
+        onEndReached={() => {
+          if (ordersQuery.hasNextPage && !ordersQuery.isFetchingNextPage) {
+            void ordersQuery.fetchNextPage();
+          }
+        }}
+        onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.pageKicker}>My Orders</Text>
             <Text style={styles.pageSubtitle}>
-              {orders.length} order{orders.length !== 1 ? "s" : ""}
+              {totalCount} order{totalCount !== 1 ? "s" : ""}
             </Text>
           </View>
+        }
+        ListFooterComponent={
+          ordersQuery.hasNextPage ? (
+            <View style={styles.loadMoreWrap}>
+              <Pressable
+                onPress={() => ordersQuery.fetchNextPage()}
+                disabled={ordersQuery.isFetchingNextPage}
+                style={styles.loadMoreBtn}
+              >
+                {ordersQuery.isFetchingNextPage ? (
+                  <ActivityIndicator size="small" color={colors.foreground} />
+                ) : (
+                  <Text style={styles.loadMoreText}>Load More Orders</Text>
+                )}
+              </Pressable>
+            </View>
+          ) : null
         }
         renderItem={({ item }) => (
           <OrderCard
             order={item}
+            currency={currency}
             onPress={() => router.push(`/account/orders/${item._id}` as Href)}
           />
         )}
@@ -224,12 +328,26 @@ export default function OrdersRoute() {
   );
 }
 
-// ─── Styles ────────────────────────────────────────────────────────────────────
+export default function OrdersRoute() {
+  return (
+    <ProtectedRoute
+      redirectPath="/account/orders"
+      title="Sign in to view orders"
+      description="Sign in to track and manage your Nilescart orders."
+    >
+      <OrdersContent />
+    </ProtectedRoute>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
-
-  // List layout
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing["5xl"] },
   listHeader: { paddingTop: spacing.lg, paddingBottom: spacing.md },
   pageKicker: {
@@ -242,50 +360,8 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.size.sm,
     color: colors.brandGray,
+    marginBottom: spacing.xs,
   },
-
-  // Empty state
-  emptyContent: {
-    padding: spacing.lg,
-    paddingTop: spacing.lg,
-    flexGrow: 1,
-  },
-  emptyBox: {
-    marginTop: spacing["3xl"],
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.amberBorder,
-    backgroundColor: "rgba(243, 239, 230, 0.5)",
-    borderRadius: radius.lg,
-    padding: spacing["3xl"],
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  emptyIconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.full,
-    backgroundColor: colors.amberMuted,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.sm,
-  },
-  emptyTitle: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: typography.size.lg,
-    color: colors.foreground,
-    textAlign: "center",
-  },
-  emptyBody: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.size.sm,
-    color: colors.brandGray,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  emptyBtn: { marginTop: spacing.md, alignSelf: "stretch" },
-
-  // Card
   card: {
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -293,28 +369,25 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     marginBottom: spacing.md,
     overflow: "hidden",
-    ...shadows.sm,
+    ...shadows.xs,
   },
   cardHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "flex-start",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    justifyContent: "space-between",
+    padding: spacing.md,
   },
   cardOrderLabel: {
-    ...textStyles.eyebrow,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 9.5,
+    letterSpacing: 1.4,
     color: colors.brandStone,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    marginBottom: 2,
   },
   cardOrderNumber: {
     fontFamily: typography.fontFamily.bold,
     fontSize: typography.size.md,
     color: colors.foreground,
-    letterSpacing: -0.2,
+    marginTop: 1,
   },
   cardDate: {
     fontFamily: typography.fontFamily.regular,
@@ -323,52 +396,38 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.full,
     borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
   },
   statusText: {
     fontFamily: typography.fontFamily.semibold,
     fontSize: 11,
-    letterSpacing: 0.3,
   },
-  cardDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.lg,
-  },
+  cardDivider: { height: 1, backgroundColor: colors.border },
   cardBody: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    padding: spacing.md,
   },
   thumbWrap: {
-    borderRadius: radius.md,
+    width: 52,
+    height: 64,
+    borderRadius: radius.sm,
     overflow: "hidden",
+    backgroundColor: colors.imagePlaceholder,
     borderWidth: 1,
-    borderColor: colors.borderSoft,
+    borderColor: colors.border,
   },
-  thumb: {
-    width: 56,
-    height: 70,
-  },
-  thumbFallback: {
-    backgroundColor: colors.brandCream,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardBodyText: {
-    flex: 1,
-    gap: 3,
-  },
+  thumb: { width: "100%", height: "100%" },
+  thumbFallback: { alignItems: "center", justifyContent: "center" },
+  cardBodyText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: {
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.size.sm,
     color: colors.foreground,
-    lineHeight: 18,
   },
   moreItems: {
     fontFamily: typography.fontFamily.regular,
@@ -376,10 +435,9 @@ const styles = StyleSheet.create({
     color: colors.brandGray,
   },
   paymentMethod: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 10,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 10.5,
     color: colors.brandStone,
-    letterSpacing: 0.5,
     marginTop: 2,
   },
   cardRight: {
@@ -390,19 +448,16 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.bold,
     fontSize: typography.size.md,
     color: colors.foreground,
-    letterSpacing: -0.2,
   },
   deliveredPromptRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "rgba(230, 168, 0, 0.08)",
+    backgroundColor: colors.warningLight,
     borderTopWidth: 1,
-    borderTopColor: "rgba(230, 168, 0, 0.18)",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 9,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
+    borderTopColor: colors.warningBorder,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   deliveredPromptLeft: {
     flexDirection: "row",
@@ -411,8 +466,54 @@ const styles = StyleSheet.create({
   },
   deliveredPromptText: {
     fontFamily: typography.fontFamily.semibold,
-    fontSize: 11,
-    color: colors.brandInk,
-    letterSpacing: 0.1,
+    fontSize: 11.5,
+    color: colors.warning,
+  },
+  emptyContent: { padding: spacing.lg },
+  emptyBox: {
+    marginTop: spacing.lg,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.amberBorder,
+    borderRadius: radius.xl,
+    padding: spacing["2xl"],
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.card,
+  },
+  emptyIconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: colors.amberMuted,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.xs,
+  },
+  emptyTitle: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: typography.size.lg,
+    color: colors.foreground,
+  },
+  emptyBody: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.size.sm,
+    color: colors.brandGray,
+    textAlign: "center",
+  },
+  emptyBtn: { marginTop: spacing.md },
+  loadMoreWrap: { alignItems: "center", paddingVertical: spacing.md },
+  loadMoreBtn: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  loadMoreText: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 13,
+    color: colors.foreground,
   },
 });

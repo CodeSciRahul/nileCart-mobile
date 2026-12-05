@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, Heart, Share2, ShoppingBag } from "lucide-react-native";
 import { colors, radius, shadows, typography } from "@/theme";
 
@@ -16,6 +17,7 @@ export function ProductHeader({
   onShare,
   cartCount = 0,
 }: Props) {
+  const insets = useSafeAreaInsets();
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -29,7 +31,10 @@ export function ProductHeader({
   };
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
+    <View
+      style={[styles.container, { top: Math.max(insets.top, 8) + 6 }]}
+      pointerEvents="box-none"
+    >
       {/* Back Button on Image */}
       <Pressable
         accessibilityLabel="Go back"

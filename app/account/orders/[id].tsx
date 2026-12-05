@@ -2,13 +2,14 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  KeyboardAvoidingView
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
@@ -26,13 +27,18 @@ import {
   XCircle,
 } from "lucide-react-native";
 import { queryKeys } from "@/constants/queryKeys";
-import { cancelOrder, getOrderById } from "@/services/checkoutService";
+import {
+  cancelOrder,
+  getOrderById,
+  getPaymentConfig,
+} from "@/services/checkoutService";
 import { retryOnlinePayment } from "@/features/checkout/paymentFlow";
 import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { formatMoney, getImageUrl, getOrderItemImage } from "@/utils/format";
+import { buildAuthHref } from "@/utils/navigation";
 import { colors, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import { OrderItemReviewButton, getOrderItemProductId } from "@/components/reviews/OrderItemReviewButton";
 import { WriteReviewModal } from "@/components/reviews/WriteReviewModal";
@@ -91,6 +97,8 @@ export default function OrderDetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authLoading = useAuthStore((s) => s.loading);
+  const bootstrapped = useAuthStore((s) => s.bootstrapped);
   const showToast = useUiStore((s) => s.showToast);
   const queryClient = useQueryClient();
   const [reason, setReason] = useState("");
@@ -111,6 +119,13 @@ export default function OrderDetailRoute() {
     queryFn: () => getOrderById(String(id)),
     enabled: isAuthenticated && Boolean(id),
   });
+
+  const paymentConfigQuery = useQuery({
+    queryKey: queryKeys.payment.config,
+    queryFn: getPaymentConfig,
+    staleTime: 5 * 60 * 1000,
+  });
+  const currency = paymentConfigQuery.data?.currency || "UGX";
 
   const cancelMutation = useMutation({
     mutationFn: () => cancelOrder(String(id), reason.trim() || undefined),
@@ -154,16 +169,20 @@ export default function OrderDetailRoute() {
     },
   });
 
+  if (!bootstrapped || authLoading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <EmptyState
         title="Sign in to view order"
         actionLabel="Sign in"
-        onAction={() =>
-          router.push(
-            `/auth?redirect=${encodeURIComponent(`/account/orders/${id}`)}` as any
-          )
-        }
+        onAction={() => router.push(buildAuthHref(`/account/orders/${id}`))}
       />
     );
   }
@@ -203,9 +222,24 @@ export default function OrderDetailRoute() {
   const discount = order.discount ?? 0;
   const total = order.total ?? 0;
 
+  const TRACKING_STEPS = [
+    { key: "placed", label: "Placed" },
+    { key: "confirmed", label: "Confirmed" },
+    { key: "packed", label: "Packed" },
+    { key: "shipped", label: "Shipped" },
+    { key: "out_for_delivery", label: "Out for Delivery" },
+    { key: "delivered", label: "Delivered" },
+  ];
+  const currentStepIdx = TRACKING_STEPS.findIndex(
+    (s) => s.key === status.toLowerCase()
+  );
+
   return (
     <View style={styles.screen}>
-      <KeyboardAvoidingView style={styles.screen} behavior="padding">
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
 
       <ScrollView
         contentContainerStyle={[
@@ -230,13 +264,56 @@ export default function OrderDetailRoute() {
           </View>
         </View>
 
+        {/* ── Order Tracking Progress Stepper ────────────────────────────── */}
+        {currentStepIdx >= 0 ? (
+          <View style={styles.card}>
+            <SectionLabel title="Order Tracking" />
+            <View style={styles.trackingList}>
+              {TRACKING_STEPS.map((step, idx) => {
+                const done = idx <= currentStepIdx;
+                const active = idx === currentStepIdx;
+                return (
+                  <View key={step.key} style={styles.trackStepRow}>
+                    <View style={styles.trackAxisCol}>
+                      <View
+                        style={[
+                          styles.trackDot,
+                          done && styles.trackDotDone,
+                          active && styles.trackDotActive,
+                        ]}
+                      />
+                      {idx < TRACKING_STEPS.length - 1 ? (
+                        <View
+                          style={[
+                            styles.trackLine,
+                            idx < currentStepIdx && styles.trackLineDone,
+                          ]}
+                        />
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.trackLabel,
+                        done && styles.trackLabelDone,
+                        active && styles.trackLabelActive,
+                      ]}
+                    >
+                      {step.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
         {/* ── Price Summary Card ─────────────────────────────────────────── */}
         <View style={styles.card}>
           <SectionLabel title="Order Summary" />
 
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>Subtotal</Text>
-            <Text style={styles.priceValue}>{formatMoney(subtotal)}</Text>
+            <Text style={styles.priceValue}>{formatMoney(subtotal, currency)}</Text>
           </View>
           {shipping > 0 && (
             <View style={styles.priceRow}>
@@ -244,19 +321,19 @@ export default function OrderDetailRoute() {
                 <Truck size={13} color={colors.brandStone} strokeWidth={1.75} />
                 <Text style={styles.priceLabel}>Shipping</Text>
               </View>
-              <Text style={styles.priceValue}>{formatMoney(shipping)}</Text>
+              <Text style={styles.priceValue}>{formatMoney(shipping, currency)}</Text>
             </View>
           )}
           {discount > 0 && (
             <View style={styles.priceRow}>
               <Text style={styles.priceLabel}>Discount</Text>
-              <Text style={styles.discountValue}>–{formatMoney(discount)}</Text>
+              <Text style={styles.discountValue}>–{formatMoney(discount, currency)}</Text>
             </View>
           )}
           <View style={styles.priceDivider} />
           <View style={styles.priceRow}>
             <Text style={styles.totalLabel}>Total Paid</Text>
-            <Text style={styles.totalValue}>{formatMoney(total)}</Text>
+            <Text style={styles.totalValue}>{formatMoney(total, currency)}</Text>
           </View>
 
           {/* Payment method pill */}
@@ -381,7 +458,7 @@ export default function OrderDetailRoute() {
 
                   {/* Price */}
                   {item.price != null ? (
-                    <Text style={styles.itemPrice}>{formatMoney(item.price)}</Text>
+                    <Text style={styles.itemPrice}>{formatMoney(item.price, currency)}</Text>
                   ) : null}
                 </View>
 
@@ -510,6 +587,22 @@ export default function OrderDetailRoute() {
             </Text>
           </View>
         ) : null}
+
+        {/* ── Returns, Refunds & Support Info ─────────────────────────────── */}
+        <View style={styles.card}>
+          <SectionLabel title="Returns, Refunds & Help" />
+          <Text style={styles.returnsBody}>
+            Eligible items can be returned or exchanged within 7 days of delivery in original condition with tags intact. Any prepaid online amount for cancelled/returned items is automatically refunded to the original payment method.
+          </Text>
+          <Pressable
+            onPress={() => router.push("/help" as never)}
+            style={styles.helpLinkRow}
+          >
+            <Text style={styles.helpLinkText}>
+              Contact Support or Read Return Policy →
+            </Text>
+          </Pressable>
+        </View>
       </ScrollView>
       </KeyboardAvoidingView>
 
@@ -914,5 +1007,75 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.destructive,
     lineHeight: 17,
+  },
+
+  // Tracking & Returns
+  trackingList: {
+    gap: 2,
+    marginTop: spacing.xs,
+  },
+  trackStepRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+    minHeight: 30,
+  },
+  trackAxisCol: {
+    alignItems: "center",
+    width: 16,
+  },
+  trackDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    marginTop: 3,
+  },
+  trackDotDone: {
+    borderColor: colors.success,
+    backgroundColor: colors.success,
+  },
+  trackDotActive: {
+    borderColor: colors.brandAmber,
+    backgroundColor: colors.brandAmber,
+  },
+  trackLine: {
+    width: 2,
+    height: 18,
+    backgroundColor: colors.border,
+    marginTop: 2,
+  },
+  trackLineDone: {
+    backgroundColor: colors.success,
+  },
+  trackLabel: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  trackLabelDone: {
+    fontFamily: typography.fontFamily.medium,
+    color: colors.foreground,
+  },
+  trackLabelActive: {
+    fontFamily: typography.fontFamily.bold,
+    color: colors.foreground,
+  },
+  returnsBody: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 12.5,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  helpLinkRow: {
+    paddingTop: spacing.xs,
+  },
+  helpLinkText: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 12.5,
+    color: colors.foreground,
+    textDecorationLine: "underline",
   },
 });

@@ -25,11 +25,20 @@ export const applyCouponToCart = (code: string) =>
 export const removeCartCoupon = () =>
   apiClient.delete("/cart/coupon") as Promise<CartResponse>;
 
+export type ActiveCoupon = {
+  _id?: string;
+  code?: string;
+  description?: string;
+  discountType?: string;
+  discountValue?: number;
+  maxDiscount?: number;
+  minOrderAmount?: number;
+  eligibleUserType?: string;
+  expiresAt?: string;
+};
+
 export const getActiveCoupons = () =>
   apiClient.get("/coupons/active") as Promise<{
     success?: boolean;
-    coupons?: Array<{
-      code?: string;
-      description?: string;
-    }>;
+    coupons?: ActiveCoupon[];
   }>;

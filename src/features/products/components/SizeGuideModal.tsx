@@ -125,7 +125,7 @@ export function SizeGuideModal({ visible, onClose }: Props) {
             <View style={styles.fitBox}>
               <View style={styles.fitHeader}>
                 <Info size={16} color={colors.warning} />
-                <Text style={styles.fitTitle}>Savana Fit Recommendation</Text>
+                <Text style={styles.fitTitle}>Nilescart Fit Recommendation</Text>
               </View>
               <Text style={styles.fitText}>
                 • Regular fit: Fits true to size. If you prefer a relaxed or oversized drape, we recommend ordering one size up.

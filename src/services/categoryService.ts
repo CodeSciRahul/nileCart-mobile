@@ -1,5 +1,5 @@
 import { apiClient } from "@/api/client";
-import type { CategoriesResponse } from "@/types/models";
+import type { CategoriesResponse, CategoryShopResponse } from "@/types/models";
 
 export const getCategoryTree = () =>
   apiClient.get("/categories", {
@@ -20,9 +20,6 @@ export const getCategoryShop = (
   slug: string,
   params: Record<string, string | number | boolean> = {}
 ) =>
-  apiClient.get(`/categories/${slug}/shop`, { params }) as Promise<{
-    success?: boolean;
-    products?: unknown[];
-    category?: unknown;
-    total?: number;
-  }>;
+  apiClient.get(`/categories/${slug}/shop`, {
+    params,
+  }) as Promise<CategoryShopResponse>;

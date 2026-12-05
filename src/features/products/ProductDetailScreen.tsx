@@ -1,26 +1,35 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { queryKeys } from "@/constants/queryKeys";
 import { getProductBySlug } from "@/services/productService";
-import { ErrorState } from "@/components/ui/EmptyState";
-import { useAddToCart, useCartCount } from "@/hooks/useCart";
-import { useToggleWishlist, useWishlistQuery } from "@/hooks/useWishlist";
+import { addCartItem, getCart } from "@/services/cartService";
+import { getPaymentConfig } from "@/services/checkoutService";
+import { getWishlist, toggleWishlist } from "@/services/wishlistService";
+import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
+import { savePendingAuthIntent } from "@/store/authIntentStore";
+import { colors, typography } from "@/theme";
+import type { Product, ProductVariant } from "@/types/models";
+import {
+  getBrandName,
+  getColorKey,
+  getColorOptions,
+  getGalleryMedia,
+  pickInitialVariant,
+} from "@/utils/product";
 import { getDiscountPercent } from "@/utils/format";
-import { getColorOptions, getGalleryMedia, getStockState } from "@/utils/product";
 import { shareProduct } from "@/utils/productShare";
-import { colors } from "@/theme";
-import type { ProductVariant } from "@/types/models";
-
-// Sub-components
+import { navigateBackOrFallback } from "@/utils/navigation";
+import { Button } from "@/components/ui/Button";
 import { ProductHeader } from "./components/ProductHeader";
 import { ProductGallery } from "./components/ProductGallery";
 import { ProductPriceBlock } from "./components/ProductPriceBlock";
@@ -28,158 +37,339 @@ import { ProductVariantsSelector } from "./components/ProductVariantsSelector";
 import { ProductOffers } from "./components/ProductOffers";
 import { ProductServices } from "./components/ProductServices";
 import { ProductAccordion } from "./components/ProductAccordion";
-import { ProductReviewsSection } from "./ProductReviewsSection";
+import { ProductStoreSection } from "./components/ProductStoreSection";
+import { ProductReviewsSection } from "./components/ProductReviewsSection";
 import { ProductRelated } from "./components/ProductRelated";
 import { ProductBottomBar } from "./components/ProductBottomBar";
 
 type Props = {
-  wrapSafeArea?: boolean;
+  slug: string;
 };
 
-export function ProductDetailScreen({ wrapSafeArea = false }: Props = {}) {
-  const Container = wrapSafeArea ? SafeAreaView : View;
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+export function ProductDetailScreen({ slug }: Props) {
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const showToast = useUiStore((s) => s.showToast);
-  const scrollRef = useRef<ScrollView>(null);
-  const [reviewsLayoutY, setReviewsLayoutY] = useState(0);
 
-  // Queries & Mutations
-  const addToCart = useAddToCart();
-  const toggleWishlist = useToggleWishlist();
-  const wishlistQuery = useWishlistQuery();
-  const { count: cartCount } = useCartCount();
+  const scrollRef = useRef<ScrollView>(null);
+  const reviewsYRef = useRef(0);
+  const storeYRef = useRef(0);
+
+  const [selectedSku, setSelectedSku] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [addedSuccess, setAddedSuccess] = useState(false);
 
   const productQuery = useQuery({
-    queryKey: queryKeys.products.detail(String(slug)),
-    queryFn: () => getProductBySlug(String(slug)),
+    queryKey: queryKeys.products.detail(slug),
+    queryFn: () => getProductBySlug(slug),
     enabled: Boolean(slug),
   });
 
-  const product = productQuery.data?.product;
+  const paymentConfigQuery = useQuery({
+    queryKey: queryKeys.payment.config,
+    queryFn: getPaymentConfig,
+    staleTime: 5 * 60 * 1000,
+  });
+  const currency = paymentConfigQuery.data?.currency || "UGX";
 
-  // Color & Size Variant Management
-  const colorOptions = useMemo(
-    () => getColorOptions(product?.variants || []),
-    [product?.variants]
-  );
+  const cartQuery = useQuery({
+    queryKey: queryKeys.cart,
+    queryFn: getCart,
+    enabled: isAuthenticated,
+  });
 
-  const [colorKey, setColorKey] = useState<string | null>(null);
-  const [selectedSku, setSelectedSku] = useState<string | null>(null);
-  const [hasSizeError, setHasSizeError] = useState(false);
+  const wishlistQuery = useQuery({
+    queryKey: queryKeys.wishlist,
+    queryFn: getWishlist,
+    enabled: isAuthenticated,
+  });
 
-  const activeColor =
-    colorOptions.find((c) => c.key === colorKey) || colorOptions[0];
-  const sizeVariants = activeColor?.variants || product?.variants || [];
-  const selectedVariant: ProductVariant | undefined =
-    sizeVariants.find((v) => v.sku === selectedSku) || sizeVariants[0];
+  const product = productQuery.data?.product as Product | undefined;
+  const similarProducts = productQuery.data?.similarProducts;
+  const variants = (product?.variants || []) as ProductVariant[];
 
-  // Derived Properties
-  const gallery = useMemo(() => {
-    return product ? getGalleryMedia(product, selectedVariant) : [];
-  }, [product, selectedVariant]);
+  // Auto-select initial in-stock variant matching website pickInitialVariant
+  useEffect(() => {
+    const initial = pickInitialVariant(variants);
+    setSelectedSku(initial?.sku || null);
+    setQuantity(1);
+    setAddedSuccess(false);
+  }, [product?._id, slug]);
 
-  const price = selectedVariant?.price ?? product?.price;
-  const mrp = selectedVariant?.mrp ?? product?.mrp;
-  const discount = product?.discountPercent ?? getDiscountPercent(price, mrp);
-  const stock = getStockState(selectedVariant?.stock);
+  const colorGroups = useMemo(() => getColorOptions(variants), [variants]);
 
-  // Check if product is in user wishlist
-  const isWishlisted = useMemo(() => {
-    if (!product?._id || !wishlistQuery.data) return false;
-    const items = wishlistQuery.data.items || [];
-    const products = wishlistQuery.data.products || [];
-    return (
-      items.some(
-        (item) => item.product?._id === product._id || item._id === product._id
-      ) || products.some((p) => p._id === product._id)
-    );
-  }, [product?._id, wishlistQuery.data]);
+  const selectedVariant = useMemo(() => {
+    if (!variants.length) return null;
+    if (selectedSku) {
+      const exact = variants.find((v) => v.sku === selectedSku);
+      if (exact) return exact;
+    }
+    return pickInitialVariant(variants);
+  }, [variants, selectedSku]);
 
-  // Handlers
+  const activeColorKey = useMemo(() => {
+    if (selectedVariant) {
+      return getColorKey(selectedVariant);
+    }
+    return colorGroups[0]?.key || "default";
+  }, [selectedVariant, colorGroups]);
+
+  const sizeVariants = useMemo(() => {
+    const group = colorGroups.find((g) => g.key === activeColorKey);
+    return group ? group.variants : variants;
+  }, [colorGroups, activeColorKey, variants]);
+
+  const activeVariant = selectedVariant || sizeVariants[0] || null;
+
+  const activePrice = activeVariant?.price ?? product?.price;
+  const activeMrp = activeVariant?.mrp ?? product?.mrp;
+  const discountPercent =
+    product?.discountPercent ?? getDiscountPercent(activePrice, activeMrp);
+
+  const media = useMemo(() => {
+    if (!product) return [];
+    return getGalleryMedia(product, activeVariant);
+  }, [product, activeVariant]);
+
+  const activeStock = Number(activeVariant?.stock) || 0;
+  const maxQuantity = activeStock > 0 ? Math.min(activeStock, 10) : 1;
+  const outOfStock = Boolean(variants.length > 0 && activeStock <= 0);
+
+  // Clamp quantity cleanly if selected SKU changes
+  useEffect(() => {
+    setQuantity((prev) => Math.max(1, Math.min(maxQuantity, prev)));
+  }, [maxQuantity, activeVariant?.sku]);
+
+  const wishlistIds = useMemo(() => {
+    const items = wishlistQuery.data?.items || [];
+    const products = wishlistQuery.data?.products || [];
+    return new Set([
+      ...items
+        .map((item) => item.product?._id || item._id)
+        .filter((v): v is string => Boolean(v)),
+      ...products.map((p) => p._id),
+    ]);
+  }, [wishlistQuery.data]);
+
+  const isWishlisted = Boolean(product && wishlistIds.has(product._id));
+
+  const cartCount = useMemo(() => {
+    if (!cartQuery.data) return 0;
+    const list = cartQuery.data.items || cartQuery.data.cart?.items || [];
+    return list.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  }, [cartQuery.data]);
+
+  const addMutation = useMutation({
+    mutationFn: ({
+      productId,
+      sku,
+      qty,
+    }: {
+      productId: string;
+      sku: string;
+      qty: number;
+    }) => addCartItem(productId, sku, qty),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      setAddedSuccess(true);
+      showToast("Added to shopping bag", "success");
+    },
+    onError: (err: unknown) => {
+      showToast(
+        err instanceof Error ? err.message : "Could not add item to bag",
+        "error"
+      );
+    },
+  });
+
+  const buyNowMutation = useMutation({
+    mutationFn: ({
+      productId,
+      sku,
+      qty,
+    }: {
+      productId: string;
+      sku: string;
+      qty: number;
+    }) => addCartItem(productId, sku, qty),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      router.push("/checkout");
+    },
+    onError: (err: unknown) => {
+      showToast(
+        err instanceof Error ? err.message : "Could not proceed to checkout",
+        "error"
+      );
+    },
+  });
+
+  const wishlistMutation = useMutation({
+    mutationFn: (productId: string) => toggleWishlist(productId),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.wishlist });
+      showToast(
+        res?.inWishlist === false ? "Removed from wishlist" : "Added to wishlist",
+        "success"
+      );
+    },
+    onError: (err: unknown) => {
+      showToast(
+        err instanceof Error ? err.message : "Could not update wishlist",
+        "error"
+      );
+    },
+  });
+
   const handleSelectColor = (key: string) => {
-    setColorKey(key);
-    const option = colorOptions.find((c) => c.key === key);
-    if (option && option.variants.length > 0) {
-      setSelectedSku(option.variants[0]?.sku || null);
-      setHasSizeError(false);
+    const targetGroup = colorGroups.find((g) => g.key === key);
+    if (!targetGroup) return;
+    const candidate =
+      targetGroup.variants.find((v) => (Number(v.stock) || 0) > 0) ||
+      targetGroup.variants[0];
+    if (candidate) {
+      setSelectedSku(candidate.sku);
+      setQuantity(1);
+      setAddedSuccess(false);
     }
   };
 
   const handleSelectSku = (sku: string) => {
     setSelectedSku(sku);
-    setHasSizeError(false);
+    setAddedSuccess(false);
+  };
+
+  const resolveSelectedSku = (): string | null => {
+    if (!product) return null;
+    if (outOfStock) {
+      showToast("Selected option is out of stock", "error");
+      return null;
+    }
+    const resolved = activeVariant?.sku || variants[0]?.sku || "";
+    if (!resolved) {
+      showToast("No purchasable variant available", "error");
+      return null;
+    }
+    return resolved;
+  };
+
+  const handleAddToBag = () => {
+    if (!product) return;
+    const sku = resolveSelectedSku();
+    if (!sku) return;
+
+    if (!isAuthenticated) {
+      savePendingAuthIntent({
+        actionId: "ADD_TO_CART",
+        payload: { productId: product._id, variantSku: sku, quantity },
+      });
+      showToast("Please sign in to add items to your bag");
+      router.push(`/auth?redirect=${encodeURIComponent(`/product/${slug}`)}`);
+      return;
+    }
+
+    addMutation.mutate({
+      productId: product._id,
+      sku,
+      qty: quantity,
+    });
+  };
+
+  const handleBuyNow = () => {
+    if (!product) return;
+    const sku = resolveSelectedSku();
+    if (!sku) return;
+
+    if (!isAuthenticated) {
+      savePendingAuthIntent({
+        actionId: "BUY_NOW",
+        payload: { productId: product._id, variantSku: sku, quantity },
+      });
+      showToast("Please sign in to complete your order");
+      router.push(`/auth?redirect=${encodeURIComponent("/checkout")}`);
+      return;
+    }
+
+    buyNowMutation.mutate({
+      productId: product._id,
+      sku,
+      qty: quantity,
+    });
   };
 
   const handleToggleWishlist = () => {
-    if (!product?._id || toggleWishlist.isPending) return;
-    toggleWishlist.mutate(product._id);
+    if (!product) return;
+
+    if (!isAuthenticated) {
+      savePendingAuthIntent({
+        actionId: "WISHLIST",
+        payload: { productId: product._id },
+      });
+      showToast("Please sign in to save items to your wishlist");
+      router.push(`/auth?redirect=${encodeURIComponent(`/product/${slug}`)}`);
+      return;
+    }
+
+    wishlistMutation.mutate(product._id);
   };
 
   const handleShare = async () => {
     if (!product) return;
     await shareProduct({
       product,
-      selectedVariant,
-      colorCount: colorOptions.length,
+      selectedVariant: activeVariant,
+      colorCount: colorGroups.length,
       sizes: sizeVariants
         .map((v) => v.size)
         .filter((s): s is string => Boolean(s)),
+      currency,
     });
   };
 
-  const handleScrollToReviews = useCallback(() => {
-    if (reviewsLayoutY > 0) {
-      scrollRef.current?.scrollTo({ y: reviewsLayoutY - 60, animated: true });
+  const scrollToReviews = () => {
+    if (reviewsYRef.current > 0) {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, reviewsYRef.current - 16),
+        animated: true,
+      });
     }
-  }, [reviewsLayoutY]);
-
-  const handleAddToCart = () => {
-    if (!product?._id) return;
-    if (stock.key === "oos") return;
-
-    if (sizeVariants.length > 1 && !selectedSku) {
-      setHasSizeError(true);
-      showToast("Please select a size first", "error");
-      scrollRef.current?.scrollTo({ y: 350, animated: true });
-      return;
-    }
-
-    const skuToAdd = selectedVariant?.sku || selectedSku;
-    if (!skuToAdd) {
-      showToast("Selected option is currently unavailable", "error");
-      return;
-    }
-
-    addToCart.mutate({
-      productId: product._id,
-      variantSku: skuToAdd,
-      quantity: 1,
-    });
   };
 
   if (productQuery.isLoading) {
     return (
-      <Container style={styles.center} edges={["top"]}>
+      <View style={styles.center}>
         <ActivityIndicator color={colors.brandAmber} size="large" />
-      </Container>
+        <Text style={styles.loadingText}>Loading product details...</Text>
+      </View>
     );
   }
 
   if (productQuery.isError || !product) {
     return (
-      <Container style={styles.screen} edges={["top"]}>
-        <ErrorState
-          title="Product unavailable"
-          description="This product could not be loaded or is no longer available."
-          onRetry={() => productQuery.refetch()}
-        />
-      </Container>
+      <View style={styles.center}>
+        <Text style={styles.errTitle}>Product not found</Text>
+        <Text style={styles.errSub}>
+          This item may have been removed or is temporarily unavailable.
+        </Text>
+        <View style={styles.errorActions}>
+          <Button title="Go Back" onPress={() => navigateBackOrFallback("/(tabs)")} />
+        </View>
+      </View>
     );
   }
 
+  const ratingAvg =
+    typeof product.rating === "object"
+      ? Number(product.rating?.average) || 0
+      : Number(product.rating) || 0;
+  const ratingCount =
+    typeof product.rating === "object"
+      ? Number(product.rating?.count) || 0
+      : Number(product.reviewCount) || 0;
+
   return (
-    <Container style={styles.screen} edges={["top"]}>
-      {/* Pinned Top Navigation Bar */}
+    <View style={[styles.screen, { paddingTop: 0 }]}>
       <ProductHeader
         isWishlisted={isWishlisted}
         onToggleWishlist={handleToggleWishlist}
@@ -187,93 +377,123 @@ export function ProductDetailScreen({ wrapSafeArea = false }: Props = {}) {
         cartCount={cartCount}
       />
 
-      {/* Main Product Content */}
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
       >
-        {/* Hero Fashion Gallery */}
         <ProductGallery
-          images={gallery}
-          discountPercent={discount}
-          isTrending={false}
-        />
-
-        {/* Pricing, Brand & Stock Section */}
-        <ProductPriceBlock
-          brand={product.brand || product.category?.name}
+          images={media}
           title={product.title}
-          price={price}
-          mrp={mrp}
-          discountPercent={discount}
-          ratingAverage={
-            typeof product.rating === "object"
-              ? product.rating?.average
-              : product.rating
-          }
-          reviewCount={
-            typeof product.rating === "object"
-              ? product.rating?.count
-              : product.reviewCount
-          }
-          stockState={stock}
-          onScrollToReviews={handleScrollToReviews}
+          discountPercent={discountPercent}
+          isOnSale={Boolean(product.isOnSale)}
+          isTrending={Boolean(product.isTrending)}
+          isNewArrival={Boolean(product.isNewArrival)}
         />
 
-        {/* Color Swatches, Size Selector & Size Guide */}
+        <ProductPriceBlock
+          brand={getBrandName(product.brand)}
+          categoryName={product.category?.name}
+          categorySlug={product.category?.slug}
+          title={product.title}
+          price={activePrice}
+          mrp={activeMrp}
+          currency={currency}
+          isNewArrival={Boolean(product.isNewArrival)}
+          ratingAverage={ratingAvg}
+          reviewCount={ratingCount}
+          onPressReviews={scrollToReviews}
+        />
+
+        <View style={styles.sectionGap} />
+
         <ProductVariantsSelector
-          colorOptions={colorOptions}
-          activeColorKey={colorKey}
+          colorGroups={colorGroups}
+          selectedColorKey={activeColorKey}
           onSelectColor={handleSelectColor}
           sizeVariants={sizeVariants}
-          selectedSku={selectedSku || selectedVariant?.sku || null}
+          selectedSku={selectedSku}
+          activeVariant={activeVariant}
           onSelectSku={handleSelectSku}
-          hasSizeError={hasSizeError}
+          quantity={quantity}
+          maxQuantity={maxQuantity}
+          onChangeQuantity={setQuantity}
         />
 
-        {/* Exclusive Coupons & Offers */}
+        <View style={styles.sectionGap} />
+
         <ProductOffers />
 
-        {/* Delivery Options & Trust Badges */}
         <ProductServices />
 
-        {/* Details, Specifications & Policy Accordion */}
+        <View style={styles.sectionGap} />
+
         <ProductAccordion
           product={product}
-          selectedVariant={selectedVariant}
+          activeVariant={activeVariant}
+          onPressSeller={
+            product.seller?.storeSlug
+              ? () =>
+                  router.push(
+                    `/store/${encodeURIComponent(product.seller!.storeSlug)}` as never
+                  )
+              : undefined
+          }
         />
 
-        {/* Customer Reviews Section */}
+        {product.seller?.storeName ? (
+          <>
+            <View style={styles.sectionGap} />
+            <View
+              onLayout={(e) => {
+                storeYRef.current = e.nativeEvent.layout.y;
+              }}
+            >
+              <ProductStoreSection seller={product.seller} />
+            </View>
+          </>
+        ) : null}
+
+        <View style={styles.sectionGap} />
+
         <View
           onLayout={(e) => {
-            setReviewsLayoutY(e.nativeEvent.layout.y);
+            reviewsYRef.current = e.nativeEvent.layout.y;
           }}
         >
-          <ProductReviewsSection product={product} />
+          <ProductReviewsSection
+            productId={product._id}
+            ratingAverage={ratingAvg}
+            reviewCount={ratingCount}
+          />
         </View>
 
-        {/* Curated Recommendations ("You May Also Like") */}
-        <ProductRelated
-          currentProductId={product._id}
-          categorySlug={product.category?.slug}
-        />
+        <View style={styles.sectionGap} />
 
-        {/* Bottom padding for sticky action bar */}
-        <View style={styles.bottomSpacer} />
+        <ProductRelated
+          categoryId={product.category?._id}
+          currentProductId={product._id}
+          similarProducts={similarProducts}
+          currency={currency}
+        />
       </ScrollView>
 
-      {/* Savana Sticky Action Bar */}
       <ProductBottomBar
-        price={price}
         isWishlisted={isWishlisted}
         onToggleWishlist={handleToggleWishlist}
-        onAddToCart={handleAddToCart}
-        isAddingToCart={addToCart.isPending}
-        isOutOfStock={stock.key === "oos"}
+        onAddToCart={handleAddToBag}
+        onBuyNow={handleBuyNow}
+        onGoToBag={() => router.push("/(tabs)/cart")}
+        addingToCart={addMutation.isPending}
+        buyingNow={buyNowMutation.isPending}
+        addedSuccess={addedSuccess}
+        outOfStock={outOfStock}
         cartCount={cartCount}
       />
-    </Container>
+    </View>
   );
 }
 
@@ -282,16 +502,40 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  sectionGap: {
+    height: 8,
+    backgroundColor: colors.surface,
+  },
   center: {
     flex: 1,
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.background,
+    padding: 24,
   },
-  contentContainer: {
-    paddingBottom: 20,
+  loadingText: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 13.5,
+    color: colors.textSecondary,
+    marginTop: 12,
   },
-  bottomSpacer: {
-    height: 90,
+  errTitle: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 18,
+    color: colors.foreground,
+    marginBottom: 6,
+  },
+  errSub: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 13.5,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginBottom: 16,
+  },
+  errorActions: {
+    width: 160,
   },
 });

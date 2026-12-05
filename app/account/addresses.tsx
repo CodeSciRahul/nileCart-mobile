@@ -28,10 +28,13 @@ import type { Address } from "@/types/models";
 export default function AddressesRoute() {
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authLoading = useAuthStore((s) => s.loading);
+  const bootstrapped = useAuthStore((s) => s.bootstrapped);
   const showToast = useUiStore((s) => s.showToast);
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
 
   const addressesQuery = useQuery({
     queryKey: queryKeys.addresses,
@@ -71,6 +74,14 @@ export default function AddressesRoute() {
     },
     onSettled: () => setBusyId(null),
   });
+
+  if (!bootstrapped || authLoading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -143,6 +154,16 @@ export default function AddressesRoute() {
             <Text style={styles.phoneText}>Phone: {item.mobileNumber}</Text>
 
             <View style={styles.actions}>
+              <Pressable
+                disabled={busyId === item._id}
+                onPress={() => {
+                  setEditingAddress(item);
+                  setIsBottomSheetOpen(true);
+                }}
+                style={styles.actionBtn}
+              >
+                <Text style={styles.link}>Edit</Text>
+              </Pressable>
               {!item.isDefault ? (
                 <Pressable
                   disabled={busyId === item._id}
@@ -187,13 +208,20 @@ export default function AddressesRoute() {
       >
         <Button
           title="+ Add New Address"
-          onPress={() => setIsBottomSheetOpen(true)}
+          onPress={() => {
+            setEditingAddress(null);
+            setIsBottomSheetOpen(true);
+          }}
         />
       </View>
 
       <AddressBottomSheet
         visible={isBottomSheetOpen}
-        onClose={() => setIsBottomSheetOpen(false)}
+        initialAddress={editingAddress}
+        onClose={() => {
+          setIsBottomSheetOpen(false);
+          setEditingAddress(null);
+        }}
       />
     </View>
   );

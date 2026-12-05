@@ -1,86 +1,155 @@
-import { StyleSheet, Text, View, ScrollView } from "react-native";
+import { useCallback } from "react";
+import { FlatList, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
+import { ProductCard } from "@/components/product/ProductCard";
+import { ProductCardSkeleton } from "@/components/ui/Skeleton";
 import { queryKeys } from "@/constants/queryKeys";
 import { getProducts } from "@/services/productService";
-import { ProductCard } from "@/components/product/ProductCard";
-import { colors, typography } from "@/theme";
+import { colors, spacing, typography } from "@/theme";
 import type { Product } from "@/types/models";
 
 type Props = {
+  categoryId?: string;
   currentProductId: string;
-  categorySlug?: string;
+  similarProducts?: Product[];
+  currency?: string;
 };
 
-export function ProductRelated({ currentProductId, categorySlug }: Props) {
-  const relatedQuery = useQuery({
+export function ProductRelated({
+  categoryId,
+  currentProductId,
+  similarProducts,
+  currency = "UGX",
+}: Props) {
+  const hasPrefetched = Boolean(similarProducts && similarProducts.length > 0);
+
+  const categoryQuery = useQuery({
     queryKey: queryKeys.products.list({
-      limit: 10,
-      ...(categorySlug ? { category: categorySlug } : {}),
+      category: categoryId || "all",
+      limit: 12,
+      relatedTo: currentProductId,
     }),
     queryFn: () =>
       getProducts({
-        limit: 10,
-        ...(categorySlug ? { category: categorySlug } : {}),
+        ...(categoryId ? { category: categoryId } : {}),
+        limit: 12,
       }),
+    enabled: !hasPrefetched,
   });
 
-  const allProducts = (relatedQuery.data?.products || []) as Product[];
-  const relatedProducts = allProducts.filter((p) => p._id !== currentProductId).slice(0, 6);
+  const filteredPrimary = (
+    hasPrefetched ? similarProducts || [] : categoryQuery.data?.products || []
+  ).filter((item) => item._id !== currentProductId);
 
-  if (relatedProducts.length === 0) {
+  const needsFallback =
+    !hasPrefetched &&
+    Boolean(categoryId) &&
+    !categoryQuery.isLoading &&
+    filteredPrimary.length === 0;
+
+  const fallbackQuery = useQuery({
+    queryKey: queryKeys.products.list({ limit: 12, relatedFallback: true }),
+    queryFn: () => getProducts({ limit: 12 }),
+    enabled: needsFallback,
+  });
+
+  const related =
+    filteredPrimary.length > 0
+      ? filteredPrimary
+      : (fallbackQuery.data?.products || []).filter(
+          (item) => item._id !== currentProductId
+        );
+
+  const keyExtractor = useCallback((item: Product) => item._id, []);
+  const renderItem = useCallback(
+    ({ item }: { item: Product }) => (
+      <View style={styles.cardWrap}>
+        <ProductCard product={item} currency={currency} />
+      </View>
+    ),
+    [currency]
+  );
+
+  const isLoading =
+    !hasPrefetched &&
+    (categoryQuery.isLoading || (needsFallback && fallbackQuery.isLoading));
+
+  if (isLoading) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>You May Also Like</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {[0, 1, 2].map((idx) => (
+            <View key={idx} style={styles.cardWrap}>
+              <ProductCardSkeleton />
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (!related.length) {
     return null;
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.eyebrow}>STYLE RECOMMENDATIONS</Text>
-        <Text style={styles.title}>You May Also Like</Text>
+      <View style={styles.headerRow}>
+        <View>
+          <Text style={styles.title}>You May Also Like</Text>
+          <Text style={styles.subtitle}>
+            Curated silhouettes in a similar edit
+          </Text>
+        </View>
       </View>
 
-      <ScrollView
+      <FlatList
         horizontal
+        data={related}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-      >
-        {relatedProducts.map((item) => (
-          <View key={item._id} style={styles.cardWrapper}>
-            <ProductCard product={item} />
-          </View>
-        ))}
-      </ScrollView>
+        initialNumToRender={3}
+        maxToRenderPerBatch={3}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === "android"}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 20,
-    backgroundColor: colors.brandWhite,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSoft,
+    backgroundColor: colors.card,
+    paddingTop: 16,
+    paddingBottom: 22,
   },
-  header: {
+  headerRow: {
     paddingHorizontal: 16,
     marginBottom: 12,
-    gap: 2,
-  },
-  eyebrow: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    color: colors.brandGray,
   },
   title: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: typography.size.lg,
+    fontSize: 16,
     color: colors.foreground,
+  },
+  subtitle: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   scrollContent: {
     paddingHorizontal: 16,
-    gap: 12,
+    gap: spacing.md,
   },
-  cardWrapper: {
-    width: 170,
+  cardWrap: {
+    width: 164,
   },
 });

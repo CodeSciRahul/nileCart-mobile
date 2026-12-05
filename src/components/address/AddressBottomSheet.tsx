@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { Briefcase, Building2, Check, Home, LocateFixed, MapPin, X } from "lucide-react-native";
-import { createAddress } from "@/services/checkoutService";
+import { createAddress, updateAddress } from "@/services/checkoutService";
 import { queryKeys } from "@/constants/queryKeys";
 import { useUiStore } from "@/store/uiStore";
 import { colors, radius, spacing, textStyles, typography } from "@/theme";
@@ -30,6 +30,7 @@ const ADDRESS_TYPES = [
 
 export type AddressBottomSheetProps = {
   visible: boolean;
+  initialAddress?: Address | null;
   onClose: () => void;
   onSuccess?: (address?: Address) => void;
 };
@@ -45,6 +46,7 @@ type FormErrors = {
 
 export function AddressBottomSheet({
   visible,
+  initialAddress = null,
   onClose,
   onSuccess,
 }: AddressBottomSheetProps) {
@@ -65,6 +67,8 @@ export function AddressBottomSheet({
   const [isLocating, setIsLocating] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
 
+  const isEditing = Boolean(initialAddress?._id);
+
   const resetForm = () => {
     setFullName("");
     setMobileNumber("");
@@ -79,6 +83,25 @@ export function AddressBottomSheet({
     setIsLocating(false);
     setErrors({});
   };
+
+  useEffect(() => {
+    if (!visible) return;
+    if (initialAddress) {
+      setFullName(initialAddress.fullName || "");
+      setMobileNumber(initialAddress.mobileNumber || "");
+      setPincode(initialAddress.pincode || "");
+      setAddressLine(initialAddress.addressLine || "");
+      setLocality(initialAddress.locality || "");
+      setCity(initialAddress.city || "");
+      setState(initialAddress.state || "");
+      setCountry(initialAddress.country || "Uganda");
+      setAddressType(initialAddress.addressType || "Home");
+      setIsDefault(Boolean(initialAddress.isDefault));
+      setErrors({});
+    } else {
+      resetForm();
+    }
+  }, [visible, initialAddress]);
 
   const handleDetectLocation = async () => {
     if (isLocating) return;
@@ -178,12 +201,13 @@ export function AddressBottomSheet({
     }
 
     const cleanMobile = mobileNumber.replace(/\D/g, "");
-    if (!cleanMobile || cleanMobile.length < 9) {
-      nextErrors.mobileNumber = "Enter a valid mobile number (min 9 digits)";
+    if (!/^[0-9]{10}$/.test(cleanMobile)) {
+      nextErrors.mobileNumber = "Enter a valid 10-digit mobile number";
     }
 
-    if (!pincode.trim() || pincode.trim().length < 3) {
-      nextErrors.pincode = "Enter a valid postal / pincode";
+    const cleanPin = pincode.trim();
+    if (!/^[0-9]{5,6}$/.test(cleanPin)) {
+      nextErrors.pincode = "Enter a valid 5 or 6 digit pincode";
     }
 
     if (!addressLine.trim() || addressLine.trim().length < 5) {
@@ -203,10 +227,10 @@ export function AddressBottomSheet({
   };
 
   const mutation = useMutation({
-    mutationFn: () =>
-      createAddress({
+    mutationFn: () => {
+      const payload = {
         fullName: fullName.trim(),
-        mobileNumber: mobileNumber.trim(),
+        mobileNumber: mobileNumber.replace(/\D/g, ""),
         pincode: pincode.trim(),
         addressLine: addressLine.trim(),
         locality: locality.trim() || undefined,
@@ -215,10 +239,17 @@ export function AddressBottomSheet({
         country: country.trim() || "Uganda",
         addressType,
         isDefault,
-      }),
+      };
+      return initialAddress?._id
+        ? updateAddress(initialAddress._id, payload)
+        : createAddress(payload);
+    },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
-      showToast("Address added successfully!", "success");
+      showToast(
+        isEditing ? "Address updated successfully!" : "Address added successfully!",
+        "success"
+      );
       resetForm();
       onClose();
       onSuccess?.(data.address);
@@ -260,7 +291,7 @@ export function AddressBottomSheet({
         />
 
         <KeyboardAvoidingView
-          behavior="padding"
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.keyboardAvoid}
         >
           <View style={styles.sheetContainer}>
@@ -276,7 +307,9 @@ export function AddressBottomSheet({
                   <MapPin size={20} color={colors.brandInk} strokeWidth={2.2} />
                 </View>
                 <View style={styles.headerTextCol}>
-                  <Text style={styles.title}>Add New Address</Text>
+                  <Text style={styles.title}>
+                    {isEditing ? "Edit Address" : "Add New Address"}
+                  </Text>
                   <Text style={styles.subtitle}>
                     We’ll use this for delivery and order updates.
                   </Text>
@@ -589,7 +622,7 @@ export function AddressBottomSheet({
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Save Address"
+                accessibilityLabel={isEditing ? "Save Changes" : "Save Address"}
                 disabled={mutation.isPending}
                 onPress={handleSubmit}
                 style={({ pressed }) => [
@@ -604,7 +637,9 @@ export function AddressBottomSheet({
                     <Text style={styles.submitBtnText}>Saving...</Text>
                   </View>
                 ) : (
-                  <Text style={styles.submitBtnText}>Save Address</Text>
+                  <Text style={styles.submitBtnText}>
+                    {isEditing ? "Save Changes" : "Save Address"}
+                  </Text>
                 )}
               </Pressable>
             </View>

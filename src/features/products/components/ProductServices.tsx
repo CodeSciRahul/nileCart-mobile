@@ -1,123 +1,124 @@
 import { useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   CheckCircle2,
-  CreditCard,
+  Lock,
   MapPin,
   RotateCcw,
   ShieldCheck,
   Truck,
 } from "lucide-react-native";
 import { colors, radius, typography } from "@/theme";
+import { getEstimatedDelivery } from "@/utils/product";
 
 export function ProductServices() {
   const [pincode, setPincode] = useState("");
-  const [checkedPincode, setCheckedPincode] = useState<string | null>(null);
+  const [checkedPin, setCheckedPin] = useState<string | null>(null);
+  const [pinError, setPinError] = useState("");
 
-  const handleCheck = () => {
-    if (pincode.trim().length >= 3) {
-      setCheckedPincode(pincode.trim());
+  const handleCheckPin = () => {
+    const clean = pincode.trim();
+    if (clean.length < 4) {
+      setPinError("Enter a valid postal or delivery pincode");
+      setCheckedPin(null);
+      return;
     }
+    setPinError("");
+    setCheckedPin(clean);
   };
+
+  const handleChangePin = () => {
+    setCheckedPin(null);
+    setPinError("");
+  };
+
+  const estimate = checkedPin ? getEstimatedDelivery(checkedPin) : null;
 
   return (
     <View style={styles.container}>
-      {/* Delivery Estimator */}
-      <View style={styles.deliveryBlock}>
-        <View style={styles.deliveryHeader}>
-          <MapPin size={16} color={colors.foreground} />
-          <Text style={styles.blockTitle}>Delivery Options</Text>
-        </View>
+      {/* Delivery Pincode Estimator */}
+      <Text style={styles.sectionTitle}>Delivery & Services</Text>
 
-        <View style={styles.inputRow}>
-          <TextInput
-            placeholder="Enter Delivery Pincode"
-            placeholderTextColor={colors.brandGray}
-            value={pincode}
-            onChangeText={(text) => {
-              setPincode(text);
-              if (checkedPincode) setCheckedPincode(null);
-            }}
-            keyboardType="number-pad"
-            maxLength={8}
-            style={styles.input}
-          />
-          <Pressable
-            accessibilityLabel="Check delivery availability for pincode"
-            accessibilityRole="button"
-            onPress={handleCheck}
-            disabled={pincode.trim().length < 3}
-            style={({ pressed }) => [
-              styles.checkBtn,
-              pincode.trim().length < 3 && styles.checkBtnDisabled,
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <Text style={styles.checkBtnText}>Check</Text>
-          </Pressable>
-        </View>
-
-        {checkedPincode ? (
-          <View style={styles.estimateResult}>
-            <CheckCircle2 size={15} color={colors.success} />
-            <Text style={styles.estimateText}>
-              Delivery to <Text style={styles.boldText}>{checkedPincode}</Text> available by{" "}
-              <Text style={styles.boldText}>Friday, 3 PM</Text> • Free Shipping
-            </Text>
+      <View style={styles.pincodeCard}>
+        {checkedPin && estimate ? (
+          <View style={styles.checkedRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.pinMatchedRow}>
+                <CheckCircle2 size={14} color={colors.success} />
+                <Text style={styles.pinMatchedTitle}>
+                  Delivering to <Text style={styles.pinBold}>{checkedPin}</Text>
+                </Text>
+              </View>
+              <Text style={styles.etaText}>
+                {estimate.text}
+                {estimate.express ? " · Express Dispatch" : " · Standard Shipping"}
+              </Text>
+              <Text style={styles.codHint}>
+                Cash on Delivery & Online Payment available
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleChangePin}
+              hitSlop={8}
+              style={styles.changePinBtn}
+            >
+              <Text style={styles.changePinText}>Change</Text>
+            </Pressable>
           </View>
         ) : (
-          <Text style={styles.estimateHint}>
-            Please enter your postal code to verify delivery speed & COD availability.
-          </Text>
+          <View style={styles.inputWrap}>
+            <MapPin size={16} color={colors.textSecondary} />
+            <TextInput
+              value={pincode}
+              onChangeText={(text) => {
+                setPincode(text);
+                if (pinError) setPinError("");
+              }}
+              placeholder="Enter delivery pincode / postal code"
+              placeholderTextColor={colors.textSecondary}
+              keyboardType="number-pad"
+              maxLength={8}
+              returnKeyType="done"
+              onSubmitEditing={handleCheckPin}
+              style={styles.input}
+            />
+            <Pressable
+              onPress={handleCheckPin}
+              hitSlop={8}
+              style={styles.checkBtn}
+            >
+              <Text style={styles.checkBtnText}>Check</Text>
+            </Pressable>
+          </View>
         )}
       </View>
 
-      {/* Savana 4 Guarantees Strip */}
-      <View style={styles.guaranteesGrid}>
-        <View style={styles.guaranteeItem}>
-          <View style={styles.guaranteeIcon}>
-            <Truck size={18} color={colors.warning} />
-          </View>
-          <View style={styles.guaranteeTexts}>
-            <Text style={styles.guaranteeTitle}>Fast Delivery</Text>
-            <Text style={styles.guaranteeSub}>2 - 4 business days</Text>
-          </View>
+      {pinError ? <Text style={styles.errorText}>{pinError}</Text> : null}
+
+      {/* Website 4-Tile Micro Trust Badges */}
+      <View style={styles.trustGrid}>
+        <View style={styles.trustTile}>
+          <Truck size={18} color={colors.foreground} strokeWidth={1.8} />
+          <Text style={styles.trustLabel}>Fast Dispatch</Text>
+          <Text style={styles.trustSub}>Ships within 24 hrs</Text>
         </View>
 
-        <View style={styles.guaranteeItem}>
-          <View style={styles.guaranteeIcon}>
-            <RotateCcw size={18} color={colors.warning} />
-          </View>
-          <View style={styles.guaranteeTexts}>
-            <Text style={styles.guaranteeTitle}>7-Day Returns</Text>
-            <Text style={styles.guaranteeSub}>Easy doorstep pickup</Text>
-          </View>
+        <View style={styles.trustTile}>
+          <RotateCcw size={18} color={colors.foreground} strokeWidth={1.8} />
+          <Text style={styles.trustLabel}>7-Day Return</Text>
+          <Text style={styles.trustSub}>Easy exchanges</Text>
         </View>
 
-        <View style={styles.guaranteeItem}>
-          <View style={styles.guaranteeIcon}>
-            <ShieldCheck size={18} color={colors.warning} />
-          </View>
-          <View style={styles.guaranteeTexts}>
-            <Text style={styles.guaranteeTitle}>100% Genuine</Text>
-            <Text style={styles.guaranteeSub}>Certified quality</Text>
-          </View>
+        <View style={styles.trustTile}>
+          <ShieldCheck size={18} color={colors.foreground} strokeWidth={1.8} />
+          <Text style={styles.trustLabel}>100% Genuine</Text>
+          <Text style={styles.trustSub}>Verified quality</Text>
         </View>
 
-        <View style={styles.guaranteeItem}>
-          <View style={styles.guaranteeIcon}>
-            <CreditCard size={18} color={colors.warning} />
-          </View>
-          <View style={styles.guaranteeTexts}>
-            <Text style={styles.guaranteeTitle}>Pay on Delivery</Text>
-            <Text style={styles.guaranteeSub}>Cash or Mobile Pay</Text>
-          </View>
+        <View style={styles.trustTile}>
+          <Lock size={18} color={colors.foreground} strokeWidth={1.8} />
+          <Text style={styles.trustLabel}>Secure Pack</Text>
+          <Text style={styles.trustSub}>Protected checkout</Text>
         </View>
       </View>
     </View>
@@ -126,119 +127,124 @@ export function ProductServices() {
 
 const styles = StyleSheet.create({
   container: {
+    backgroundColor: colors.card,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSoft,
-    backgroundColor: colors.brandWhite,
-    gap: 16,
   },
-  deliveryBlock: {
-    gap: 8,
-  },
-  deliveryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  blockTitle: {
+  sectionTitle: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: typography.size.sm,
+    fontSize: 15,
     color: colors.foreground,
+    marginBottom: 10,
   },
-  inputRow: {
+  pincodeCard: {
+    backgroundColor: colors.background,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 6,
+  },
+  inputWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
   input: {
     flex: 1,
-    height: 42,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
-    fontFamily: typography.fontFamily.medium,
-    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 13,
     color: colors.foreground,
-    backgroundColor: colors.background,
+    paddingVertical: 4,
   },
   checkBtn: {
-    height: 42,
-    paddingHorizontal: 16,
-    backgroundColor: colors.brandAmber,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkBtnDisabled: {
-    opacity: 0.5,
+    backgroundColor: colors.primary,
   },
   checkBtnText: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: typography.size.xs,
-    color: colors.foreground,
-    letterSpacing: 0.5,
+    fontSize: 12,
+    color: colors.primaryForeground,
   },
-  estimateResult: {
+  checkedRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.successMuted,
-    padding: 8,
-    borderRadius: radius.md,
+    gap: 10,
   },
-  estimateText: {
+  pinMatchedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  pinMatchedTitle: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 12.5,
+    color: colors.foreground,
+  },
+  pinBold: {
+    fontFamily: typography.fontFamily.bold,
+  },
+  etaText: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 12.5,
+    color: colors.success,
+    marginTop: 2,
+  },
+  codHint: {
     fontFamily: typography.fontFamily.regular,
+    fontSize: 11.5,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
+  changePinBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  changePinText: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: 12,
     color: colors.foreground,
-    flex: 1,
   },
-  estimateHint: {
+  errorText: {
     fontFamily: typography.fontFamily.regular,
-    fontSize: 11,
-    color: colors.brandGray,
+    fontSize: 11.5,
+    color: colors.error,
+    marginBottom: 8,
+    marginLeft: 2,
   },
-  boldText: {
-    fontFamily: typography.fontFamily.bold,
-  },
-  guaranteesGrid: {
+  trustGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
-    paddingTop: 4,
+    gap: 8,
+    marginTop: 8,
   },
-  guaranteeItem: {
-    width: "48%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.creamSoft,
-    padding: 10,
-    borderRadius: radius.md,
+  trustTile: {
+    width: "48.8%",
+    backgroundColor: colors.background,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.amberRing,
+    borderColor: colors.border,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    alignItems: "flex-start",
+    gap: 3,
   },
-  guaranteeIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.brandCream,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  guaranteeTexts: {
-    flex: 1,
-  },
-  guaranteeTitle: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 11,
+  trustLabel: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 12.5,
     color: colors.foreground,
+    marginTop: 2,
   },
-  guaranteeSub: {
+  trustSub: {
     fontFamily: typography.fontFamily.regular,
-    fontSize: 10,
-    color: colors.brandGray,
-    marginTop: 1,
+    fontSize: 11,
+    color: colors.textSecondary,
   },
 });

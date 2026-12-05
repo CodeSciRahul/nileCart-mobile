@@ -1,6 +1,7 @@
-import { colors } from "./colors";
+import { Platform } from "react-native";
+import { colors, gradients } from "./colors";
 
-export { colors } from "./colors";
+export { colors, gradients } from "./colors";
 
 export const spacing = {
   xxs: 2,
@@ -16,28 +17,37 @@ export const spacing = {
 } as const;
 
 export const radius = {
+  none: 0,
+  xs: 2,
   sm: 4,
   md: 6,
   lg: 8,
-  xl: 10,
-  "2xl": 12,
+  xl: 12,
+  "2xl": 16,
+  "3xl": 24,
   full: 9999,
 } as const;
 
 export const typography = {
   fontFamily: {
-    thin: "Poppins-Thin",
-    light: "Poppins-Light",
+    thin: "Poppins-Regular",
+    extralight: "Poppins-Regular",
+    light: "Poppins-Regular",
     regular: "Poppins-Regular",
+    italic: "Poppins-Regular",
     medium: "Poppins-Medium",
+    mediumItalic: "Poppins-Medium",
     semibold: "Poppins-SemiBold",
+    semiboldItalic: "Poppins-SemiBold",
     bold: "Poppins-Bold",
+    boldItalic: "Poppins-Bold",
     extrabold: "Poppins-ExtraBold",
     black: "Poppins-Black",
     display: "Poppins-Bold",
     displayMedium: "Poppins-SemiBold",
   },
   size: {
+    "2xs": 10,
     xs: 11,
     sm: 13,
     md: 15,
@@ -45,74 +55,84 @@ export const typography = {
     xl: 20,
     "2xl": 24,
     "3xl": 28,
+    "4xl": 32,
   },
   lineHeight: {
     tight: 1.2,
     normal: 1.4,
     relaxed: 1.6,
   },
+  letterSpacing: {
+    tighter: -0.6,
+    tight: -0.3,
+    normal: -0.1,
+    wide: 0.4,
+    wider: 1.2,
+    widest: 2.2,
+  },
 } as const;
 
 export const textStyles = {
   display: {
-    fontFamily: typography.fontFamily.display,
+    fontFamily: typography.fontFamily.black,
     fontSize: 32,
     lineHeight: 38,
-    letterSpacing: -0.4,
+    letterSpacing: -0.8,
     color: colors.foreground,
   },
   screenTitle: {
-    fontFamily: typography.fontFamily.display,
+    fontFamily: typography.fontFamily.black,
     fontSize: 26,
     lineHeight: 32,
-    letterSpacing: -0.3,
+    letterSpacing: -0.6,
     color: colors.foreground,
   },
   sectionTitle: {
-    fontFamily: typography.fontFamily.displayMedium,
-    fontSize: 18,
-    lineHeight: 24,
-    letterSpacing: -0.15,
+    fontFamily: typography.fontFamily.black,
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: -0.4,
     color: colors.foreground,
   },
   cardTitle: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 15,
-    lineHeight: 20,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 14,
+    lineHeight: 19,
     color: colors.foreground,
   },
   productTitle: {
-    fontFamily: typography.fontFamily.regular,
+    fontFamily: typography.fontFamily.bold,
     fontSize: 13,
     lineHeight: 18,
-    color: colors.brandGray,
+    color: colors.foreground,
   },
   pdpTitle: {
-    fontFamily: typography.fontFamily.displayMedium,
+    fontFamily: typography.fontFamily.black,
     fontSize: 22,
     lineHeight: 28,
-    letterSpacing: -0.2,
+    letterSpacing: -0.4,
     color: colors.foreground,
   },
   eyebrow: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 11,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 10,
     lineHeight: 14,
-    letterSpacing: 1.2,
+    letterSpacing: 1.8,
     textTransform: "uppercase" as const,
-    color: colors.foreground,
+    color: colors.brandStone,
   },
   body: {
     fontFamily: typography.fontFamily.regular,
     fontSize: 15,
     lineHeight: 22,
+    letterSpacing: -0.1,
     color: colors.foreground,
   },
   bodySecondary: {
     fontFamily: typography.fontFamily.regular,
     fontSize: 13,
     lineHeight: 20,
-    color: colors.brandGray,
+    color: colors.mutedForeground,
   },
   caption: {
     fontFamily: typography.fontFamily.regular,
@@ -121,34 +141,34 @@ export const textStyles = {
     color: colors.brandStone,
   },
   price: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 13,
+    fontFamily: typography.fontFamily.black,
+    fontSize: 14,
     lineHeight: 18,
-    color: colors.foreground,
+    color: colors.black,
   },
   priceLarge: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.black,
     fontSize: 24,
     lineHeight: 30,
-    color: colors.foreground,
+    color: colors.black,
   },
   priceStruck: {
     fontFamily: typography.fontFamily.regular,
     fontSize: 12,
     lineHeight: 16,
-    color: colors.brandStone,
+    color: colors.mutedForeground,
     textDecorationLine: "line-through" as const,
   },
   discount: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 11,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 10,
     lineHeight: 14,
-    color: colors.brandAmber,
+    color: colors.warning,
   },
   button: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 14,
-    letterSpacing: 0.4,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 13,
+    letterSpacing: 0.6,
     color: colors.primaryForeground,
   },
   input: {
@@ -163,7 +183,7 @@ export const textStyles = {
     color: colors.brandGray,
   },
   badge: {
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.bold,
     fontSize: 10,
     letterSpacing: 0.8,
     color: colors.foreground,
@@ -176,24 +196,79 @@ export const textStyles = {
 } as const;
 
 export const shadows = {
-  sm: {
-    shadowColor: colors.foreground,
+  none: {
+    shadowColor: "transparent",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
+  },
+  xs: {
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 1,
   },
-  md: {
-    shadowColor: colors.foreground,
+  sm: {
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowRadius: 4,
     elevation: 2,
   },
+  md: {
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  lg: {
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  card: Platform.select({
+    ios: {
+      shadowColor: colors.brandInk,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 12,
+    },
+    default: {
+      elevation: 3,
+    },
+  }),
+  floating: Platform.select({
+    ios: {
+      shadowColor: colors.brandInk,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.12,
+      shadowRadius: 20,
+    },
+    default: {
+      elevation: 8,
+    },
+  }),
+  sticky: Platform.select({
+    ios: {
+      shadowColor: colors.black,
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+    },
+    default: {
+      elevation: 10,
+    },
+  }),
 } as const;
 
 export const theme = {
   colors,
+  gradients,
   spacing,
   radius,
   typography,

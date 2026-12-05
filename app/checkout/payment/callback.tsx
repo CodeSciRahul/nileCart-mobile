@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle } from "lucide-react-native";
 import { queryKeys } from "@/constants/queryKeys";
 import { verifyPayment } from "@/services/checkoutService";
+import {
+  clearPendingPaymentTransaction,
+  isTerminalPaymentResponse,
+} from "@/features/checkout/paymentFlow";
 import { Button } from "@/components/ui/Button";
-import { colors, spacing, typography } from "@/theme";
+import { colors, radius, spacing, typography } from "@/theme";
 
 type UiState =
   | { status: "loading"; message: string }
@@ -13,7 +19,7 @@ type UiState =
   | { status: "success"; message?: string; orderId?: string; orderNumber?: string };
 
 const MISSING_REF =
-  "Missing payment reference. Contact support if you were charged.";
+  "Missing payment reference. Please contact support if you were charged.";
 
 export default function PaymentCallbackScreen() {
   const params = useLocalSearchParams<{
@@ -32,7 +38,11 @@ export default function PaymentCallbackScreen() {
 
   const [state, setState] = useState<UiState>(() =>
     txRef
-      ? { status: "loading", message: "Verifying your payment…" }
+      ? {
+          status: "loading",
+          message:
+            "Please wait while we confirm your payment securely with Flutterwave.",
+        }
       : { status: "error", message: MISSING_REF }
   );
 
@@ -48,6 +58,7 @@ export default function PaymentCallbackScreen() {
             transactionId,
             status: "cancelled",
           });
+          await clearPendingPaymentTransaction();
           await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
           setState({
             status: "cancelled",
@@ -59,6 +70,9 @@ export default function PaymentCallbackScreen() {
         }
 
         const data = await verifyPayment({ txRef, transactionId });
+        if (isTerminalPaymentResponse(data)) {
+          await clearPendingPaymentTransaction();
+        }
         await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         await queryClient.invalidateQueries({ queryKey: queryKeys.orders({}) });
 
@@ -85,7 +99,7 @@ export default function PaymentCallbackScreen() {
 
         setState({
           status: "error",
-          message: "Payment could not be confirmed. Check your Orders.",
+          message: "Payment could not be confirmed yet. Check your Orders.",
         });
       } catch (error) {
         setState({
@@ -98,43 +112,97 @@ export default function PaymentCallbackScreen() {
       }
     };
 
-    run();
+    void run();
   }, [txRef, transactionId, redirectStatus, queryClient]);
 
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (state.status === "loading") {
+        return true;
+      }
+      router.replace("/(tabs)/cart");
+      return true;
+    });
+    return () => sub.remove();
+  }, [state.status]);
+
+  const isLoading = state.status === "loading";
+  const isCancelled = state.status === "cancelled";
+
   return (
-    <View style={styles.screen}>
-      {state.status === "loading" ? (
-        <ActivityIndicator color={colors.brandAmber} size="large" />
-      ) : null}
-      <Text style={styles.title}>
-        {state.status === "loading"
-          ? "Verifying payment"
-          : state.status === "cancelled"
-            ? "Payment cancelled"
-            : "Payment issue"}
-      </Text>
-      <Text style={styles.body}>{state.message || ""}</Text>
-      {state.status !== "loading" ? (
-        <View style={styles.actions}>
-          <Button title="Back to bag" onPress={() => router.replace("/(tabs)/cart")} />
-          <Button
-            title="View orders"
-            variant="secondary"
-            onPress={() => router.replace("/account/orders")}
-          />
+    <SafeAreaView style={styles.safe} edges={["bottom"]}>
+      <View style={styles.screen}>
+        <View style={styles.card}>
+          <View style={styles.iconCenter}>
+            {isLoading ? (
+              <ActivityIndicator color={colors.brandAmber} size="large" />
+            ) : (
+              <AlertCircle
+                size={46}
+                color={isCancelled ? colors.warning : colors.error}
+              />
+            )}
+          </View>
+
+          <Text style={styles.title}>
+            {isLoading
+              ? "Verifying your payment"
+              : isCancelled
+                ? "Payment cancelled"
+                : "Payment verification issue"}
+          </Text>
+
+          <Text style={styles.body}>{state.message || ""}</Text>
+
+          {!isLoading && txRef ? (
+            <View style={styles.refBox}>
+              <Text style={styles.refText}>Reference: {txRef}</Text>
+            </View>
+          ) : null}
+
+          {!isLoading ? (
+            <View style={styles.actions}>
+              <Button
+                title={isCancelled ? "Try again" : "Back to checkout"}
+                onPress={() => router.replace("/checkout")}
+              />
+              <Button
+                title="View orders"
+                variant="secondary"
+                onPress={() => router.replace("/account/orders")}
+              />
+              <Button
+                title="Back to bag"
+                variant="outline"
+                onPress={() => router.replace("/(tabs)/cart")}
+              />
+            </View>
+          ) : null}
         </View>
-      ) : null}
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
-    padding: spacing["2xl"],
+    padding: spacing.lg,
     justifyContent: "center",
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    padding: spacing["2xl"],
     gap: spacing.md,
+  },
+  iconCenter: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
     fontFamily: typography.fontFamily.bold,
@@ -145,9 +213,26 @@ const styles = StyleSheet.create({
   body: {
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.size.sm,
-    color: colors.brandGray,
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
   },
-  actions: { gap: spacing.sm, marginTop: spacing.lg },
+  refBox: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  refText: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 11.5,
+    color: colors.textSecondary,
+    textAlign: "center",
+  },
+  actions: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
 });

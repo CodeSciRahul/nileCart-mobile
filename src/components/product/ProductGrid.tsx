@@ -1,5 +1,7 @@
+import { useCallback, useMemo, type RefObject } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import type { Product } from "@/types/models";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductCardSkeleton } from "@/components/ui/Skeleton";
@@ -12,10 +14,14 @@ type Props = {
   error?: boolean;
   onRetry?: () => void;
   currency?: string;
+  moveToBag?: boolean;
   ListHeaderComponent?: React.ReactElement | null;
+  ListFooterComponent?: React.ReactElement | null;
+  ListEmptyComponent?: React.ReactElement | null;
   onEndReached?: () => void;
   refreshing?: boolean;
   onRefresh?: () => void;
+  listRef?: RefObject<FlashListRef<Product> | null>;
 };
 
 export function ProductGrid({
@@ -24,35 +30,69 @@ export function ProductGrid({
   error,
   onRetry,
   currency,
+  moveToBag = false,
   ListHeaderComponent,
+  ListFooterComponent,
+  ListEmptyComponent,
   onEndReached,
   refreshing,
   onRefresh,
+  listRef,
 }: Props) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const numColumns = width >= 720 ? 3 : 2;
   const horizontalPad = spacing.lg * 2;
-  const gap = spacing.sm;
-  const cardWidth = (width - horizontalPad - gap) / 2;
+  const gap = spacing.md;
+  const cardWidth = Math.floor(
+    (width - horizontalPad - gap * (numColumns - 1)) / numColumns
+  );
+
+  const keyExtractor = useCallback((item: Product) => item._id, []);
+  const contentContainerStyle = useMemo(
+    () => [
+      styles.content,
+      { paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing["3xl"] },
+    ],
+    [insets.bottom]
+  );
+  const renderItem = useCallback(
+    ({ item, index }: { item: Product; index: number }) => {
+      const isLastInRow = (index + 1) % numColumns === 0;
+      return (
+        <View
+          style={[
+            styles.cell,
+            {
+              width: cardWidth + (isLastInRow ? 0 : gap),
+              paddingRight: isLastInRow ? 0 : gap,
+            },
+          ]}
+        >
+          <ProductCard product={item} currency={currency} moveToBag={moveToBag} />
+        </View>
+      );
+    },
+    [cardWidth, currency, gap, moveToBag, numColumns]
+  );
 
   if (loading && products.length === 0) {
     return (
       <View style={styles.skeletonGrid}>
         {ListHeaderComponent}
-        <View style={styles.row}>
-          <View style={{ width: cardWidth }}>
-            <ProductCardSkeleton />
-          </View>
-          <View style={{ width: cardWidth }}>
-            <ProductCardSkeleton />
-          </View>
+        <View style={[styles.row, { gap }]}>
+          {Array.from({ length: numColumns }).map((_, i) => (
+            <View key={`sk1-${i}`} style={{ width: cardWidth }}>
+              <ProductCardSkeleton />
+            </View>
+          ))}
         </View>
-        <View style={styles.row}>
-          <View style={{ width: cardWidth }}>
-            <ProductCardSkeleton />
-          </View>
-          <View style={{ width: cardWidth }}>
-            <ProductCardSkeleton />
-          </View>
+        <View style={[styles.row, { gap }]}>
+          {Array.from({ length: numColumns }).map((_, i) => (
+            <View key={`sk2-${i}`} style={{ width: cardWidth }}>
+              <ProductCardSkeleton />
+            </View>
+          ))}
         </View>
       </View>
     );
@@ -60,28 +100,34 @@ export function ProductGrid({
 
   if (error && products.length === 0) {
     return (
-      <ErrorState onRetry={onRetry} description="Could not load products." />
+      <View style={styles.errorWrap}>
+        {ListHeaderComponent}
+        <ErrorState onRetry={onRetry} description="Could not load products." />
+      </View>
     );
   }
 
   return (
     <FlashList
+      ref={listRef}
       data={products}
-      numColumns={2}
-      keyExtractor={(item) => item._id}
-      contentContainerStyle={styles.content}
+      numColumns={numColumns}
+      keyExtractor={keyExtractor}
+      drawDistance={400}
+      contentContainerStyle={contentContainerStyle}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
       ListHeaderComponent={ListHeaderComponent}
+      ListFooterComponent={ListFooterComponent}
       ListEmptyComponent={
-        <EmptyState
-          title="No products found"
-          description="Try another category or search."
-        />
+        ListEmptyComponent ?? (
+          <EmptyState
+            title="No products found"
+            description="Try another category or search."
+          />
+        )
       }
-      renderItem={({ item }) => (
-        <View style={[styles.cell, { width: cardWidth }]}>
-          <ProductCard product={item} currency={currency} />
-        </View>
-      )}
+      renderItem={renderItem}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}
       refreshing={refreshing}
@@ -97,16 +143,18 @@ const styles = StyleSheet.create({
     paddingBottom: spacing["5xl"],
   },
   cell: {
-    paddingBottom: spacing.sm,
-    paddingRight: spacing.sm,
+    paddingBottom: spacing.md,
   },
   row: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
     flexDirection: "row",
   },
   skeletonGrid: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
+    gap: spacing.md,
+  },
+  errorWrap: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
   },
 });

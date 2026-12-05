@@ -1,10 +1,28 @@
 import { create } from "zustand";
+import { registerUnauthorizedHandler } from "@/api/client";
+import { getStoredToken, setStoredToken } from "@/api/tokenStorage";
 import {
   fetchProfile,
   logoutFromBackend,
 } from "@/services/authService";
-import { getStoredToken, setStoredToken } from "@/api/tokenStorage";
+import { clearPendingAuthIntent } from "@/store/authIntentStore";
+import { useUiStore } from "@/store/uiStore";
 import type { User } from "@/types/models";
+
+type AuthCacheHook = {
+  clearUserCaches: () => void;
+  refreshUserCaches: () => void;
+};
+
+let authCacheHook: AuthCacheHook | null = null;
+
+/**
+ * Connects React Query cache cleanup/invalidation without creating a circular
+ * import between QueryClient setup and Zustand auth state.
+ */
+export function registerAuthCacheHook(hook: AuthCacheHook): void {
+  authCacheHook = hook;
+}
 
 type AuthState = {
   user: User | null;
@@ -14,6 +32,7 @@ type AuthState = {
   setSession: (data: { token?: string; user?: User }) => Promise<void>;
   refreshProfile: () => Promise<User | null>;
   logout: () => Promise<void>;
+  clearLocalSession: () => Promise<void>;
   bootstrap: () => Promise<void>;
 };
 
@@ -28,8 +47,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await setStoredToken(data.token);
     }
     if (data.user) {
-      set({ user: data.user, isAuthenticated: true });
+      set({ user: data.user, isAuthenticated: true, loading: false, bootstrapped: true });
+      authCacheHook?.refreshUserCaches();
     }
+  },
+
+  clearLocalSession: async () => {
+    await setStoredToken(null);
+    clearPendingAuthIntent();
+    set({ user: null, isAuthenticated: false, loading: false, bootstrapped: true });
+    authCacheHook?.clearUserCaches();
   },
 
   refreshProfile: async () => {
@@ -46,6 +73,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       await setStoredToken(null);
       set({ user: null, isAuthenticated: false });
+      authCacheHook?.clearUserCaches();
       return null;
     }
   },
@@ -56,8 +84,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       /* cookie/session may already be cleared */
     }
-    await setStoredToken(null);
-    set({ user: null, isAuthenticated: false });
+    await get().clearLocalSession();
   },
 
   bootstrap: async () => {
@@ -65,10 +92,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true });
     const token = await getStoredToken();
     if (!token) {
-      set({ loading: false, bootstrapped: true, user: null, isAuthenticated: false });
+      set({
+        loading: false,
+        bootstrapped: true,
+        user: null,
+        isAuthenticated: false,
+      });
       return;
     }
     await get().refreshProfile();
     set({ loading: false, bootstrapped: true });
   },
 }));
+
+registerUnauthorizedHandler(() => {
+  const { isAuthenticated, clearLocalSession } = useAuthStore.getState();
+  void clearLocalSession();
+  if (isAuthenticated) {
+    useUiStore
+      .getState()
+      .showToast("Session expired. Please sign in again.", "error");
+  }
+});
