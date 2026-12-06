@@ -2,9 +2,6 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -19,8 +16,11 @@ import {
   MessageSquarePlus,
   Star,
   Trash2,
-  X,
 } from "lucide-react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Button } from "@/components/ui/Button";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { queryKeys } from "@/constants/queryKeys";
 import {
   createReview,
@@ -32,7 +32,8 @@ import {
 } from "@/services/reviewService";
 import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
-import { colors, radius, typography } from "@/theme";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 
 type Props = {
   productId: string;
@@ -174,7 +175,6 @@ export function ProductReviewsSection({
   const hasExistingReview = Boolean(eligibility?.existingReview);
   const canReview = eligibility?.hasPurchased;
 
-  // Compute true rating distribution strictly from fetched reviews
   const distribution = [5, 4, 3, 2, 1].map((stars) => {
     if (!accumulatedReviews.length) {
       return { stars, pct: 0, count: 0 };
@@ -190,6 +190,7 @@ export function ProductReviewsSection({
   });
 
   const handleOpenReviewForm = (existing?: Review | null) => {
+    triggerHaptic("selection");
     if (!isAuthenticated) {
       router.push("/auth");
       return;
@@ -210,6 +211,7 @@ export function ProductReviewsSection({
   };
 
   const handleConfirmDelete = (reviewId: string) => {
+    triggerHaptic("warning");
     Alert.alert(
       "Delete Review",
       "Are you sure you want to delete your review?",
@@ -230,6 +232,7 @@ export function ProductReviewsSection({
       return;
     }
 
+    triggerHaptic("light");
     if (editingReview) {
       updateMutation.mutate({
         id: editingReview._id,
@@ -256,8 +259,7 @@ export function ProductReviewsSection({
     deleteMutation.isPending;
 
   return (
-    <View style={styles.container}>
-      {/* Header Row */}
+    <View style={styles.card}>
       <View style={styles.headerRow}>
         <Text style={styles.sectionTitle}>Customer Reviews</Text>
 
@@ -265,31 +267,33 @@ export function ProductReviewsSection({
           hasExistingReview && eligibility?.existingReview ? (
             <Pressable
               onPress={() => handleOpenReviewForm(eligibility.existingReview)}
-              style={styles.writeBtn}
+              style={({ pressed }) => [styles.writeBtn, pressed && styles.pressed]}
             >
-              <Edit3 size={14} color={colors.foreground} />
+              <Edit3 size={13} color={colors.foreground} />
               <Text style={styles.writeBtnText}>Edit Review</Text>
             </Pressable>
           ) : canReview ? (
             <Pressable
               onPress={() => handleOpenReviewForm()}
-              style={styles.writeBtn}
+              style={({ pressed }) => [styles.writeBtn, pressed && styles.pressed]}
             >
-              <MessageSquarePlus size={14} color={colors.foreground} />
+              <MessageSquarePlus size={13} color={colors.foreground} />
               <Text style={styles.writeBtnText}>Write Review</Text>
             </Pressable>
           ) : null
         ) : (
           <Pressable
-            onPress={() => router.push("/auth")}
-            style={styles.writeBtn}
+            onPress={() => {
+              triggerHaptic("selection");
+              router.push("/auth");
+            }}
+            style={({ pressed }) => [styles.writeBtn, pressed && styles.pressed]}
           >
             <Text style={styles.writeBtnText}>Sign in to Review</Text>
           </Pressable>
         )}
       </View>
 
-      {/* Rating Summary Card (Website Parity) */}
       <View style={styles.summaryCard}>
         <View style={styles.avgBox}>
           <Text style={styles.avgNum}>
@@ -299,7 +303,7 @@ export function ProductReviewsSection({
             {[1, 2, 3, 4, 5].map((i) => (
               <Star
                 key={i}
-                size={13}
+                size={12}
                 color={colors.brandAmber}
                 fill={
                   displayAvg > 0 && i <= Math.round(displayAvg)
@@ -326,7 +330,15 @@ export function ProductReviewsSection({
                     styles.barFill,
                     { width: `${bar.pct}%` as `${number}%` },
                   ]}
-                />
+                >
+                  {bar.pct > 0 ? (
+                    <GradientSurface
+                      colors={gradients.amberCta}
+                      direction="horizontal"
+                      borderRadius={3}
+                    />
+                  ) : null}
+                </View>
               </View>
               <Text style={styles.barCount}>{bar.count}</Text>
             </View>
@@ -334,12 +346,11 @@ export function ProductReviewsSection({
         </View>
       </View>
 
-      {/* Reviews List */}
       {reviewsQuery.isLoading && page === 1 ? (
-        <ActivityIndicator
-          color={colors.brandAmber}
-          style={{ marginVertical: 20 }}
-        />
+        <View style={styles.skeletonList}>
+          <Skeleton height={86} borderRadius={radius.xl} />
+          <Skeleton height={86} borderRadius={radius.xl} />
+        </View>
       ) : accumulatedReviews.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.emptyTitle}>No customer reviews yet</Text>
@@ -415,9 +426,12 @@ export function ProductReviewsSection({
 
           {hasMore ? (
             <Pressable
-              onPress={() => setPage((p) => p + 1)}
+              onPress={() => {
+                triggerHaptic("selection");
+                setPage((p) => p + 1);
+              }}
               disabled={reviewsQuery.isFetching}
-              style={styles.loadMoreBtn}
+              style={({ pressed }) => [styles.loadMoreBtn, pressed && styles.pressed]}
             >
               {reviewsQuery.isFetching ? (
                 <ActivityIndicator size="small" color={colors.foreground} />
@@ -432,94 +446,74 @@ export function ProductReviewsSection({
         </View>
       )}
 
-      {/* Write / Edit Review Modal */}
-      <Modal
+      <BottomSheet
         visible={modalVisible}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.modalOverlay}
-        >
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setModalVisible(false)}
+        onClose={() => setModalVisible(false)}
+        title={editingReview ? "Edit Your Review" : "Write a Review"}
+        subtitle="Share quality, sizing, and fit feedback"
+        maxHeightPct="82%"
+        footer={
+          <Button
+            title={editingReview ? "Update Review" : "Submit Review"}
+            loading={isMutating}
+            onPress={handleSubmit}
           />
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editingReview ? "Edit Your Review" : "Write a Review"}
-              </Text>
-              <Pressable onPress={() => setModalVisible(false)} hitSlop={8}>
-                <X size={20} color={colors.foreground} />
-              </Pressable>
-            </View>
-
-            <Text style={styles.fieldLabel}>Overall Rating</Text>
-            <View style={styles.starSelector}>
-              {[1, 2, 3, 4, 5].map((i) => (
-                <Pressable key={i} onPress={() => setRating(i)} hitSlop={6}>
-                  <Star
-                    size={28}
-                    color={colors.brandAmber}
-                    fill={i <= rating ? colors.brandAmber : "transparent"}
-                  />
-                </Pressable>
-              ))}
-            </View>
-
-            <Text style={styles.fieldLabel}>Headline (optional)</Text>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              placeholder="e.g., Great fabric & fit"
-              placeholderTextColor={colors.textSecondary}
-              style={styles.textInput}
-            />
-
-            <Text style={styles.fieldLabel}>Your Review</Text>
-            <TextInput
-              value={comment}
-              onChangeText={setComment}
-              placeholder="Share details on quality, sizing, and comfort..."
-              placeholderTextColor={colors.textSecondary}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              style={[styles.textInput, { minHeight: 96 }]}
-            />
-
-            <Pressable
-              onPress={handleSubmit}
-              disabled={isMutating}
-              style={styles.submitBtn}
-            >
-              {isMutating ? (
-                <ActivityIndicator
-                  color={colors.primaryForeground}
-                  size="small"
+        }
+      >
+        <View style={styles.sheetForm}>
+          <Text style={styles.fieldLabel}>Overall Rating</Text>
+          <View style={styles.starSelector}>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Pressable
+                key={i}
+                onPress={() => {
+                  triggerHaptic("selection");
+                  setRating(i);
+                }}
+                hitSlop={6}
+              >
+                <Star
+                  size={30}
+                  color={colors.brandAmber}
+                  fill={i <= rating ? colors.brandAmber : "transparent"}
                 />
-              ) : (
-                <Text style={styles.submitBtnText}>
-                  {editingReview ? "Update Review" : "Submit Review"}
-                </Text>
-              )}
-            </Pressable>
+              </Pressable>
+            ))}
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+
+          <Text style={styles.fieldLabel}>Headline (optional)</Text>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g., Great fabric & fit"
+            placeholderTextColor={colors.textSecondary}
+            style={styles.textInput}
+          />
+
+          <Text style={styles.fieldLabel}>Your Review</Text>
+          <TextInput
+            value={comment}
+            onChangeText={setComment}
+            placeholder="Share details on quality, sizing, and comfort..."
+            placeholderTextColor={colors.textSecondary}
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+            style={[styles.textInput, { minHeight: 100 }]}
+          />
+        </View>
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  card: {
+    marginHorizontal: spacing.md,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.card,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    padding: spacing.lg,
+    ...shadows.card,
   },
   headerRow: {
     flexDirection: "row",
@@ -536,12 +530,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceWarm,
   },
   writeBtnText: {
     fontFamily: typography.fontFamily.semibold,
@@ -550,26 +542,24 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flexDirection: "row",
-    backgroundColor: colors.background,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
     padding: 14,
-    marginBottom: 14,
-    gap: 16,
+    marginBottom: 12,
+    gap: 14,
     alignItems: "center",
   },
   avgBox: {
     alignItems: "center",
     justifyContent: "center",
-    paddingRight: 16,
-    borderRightWidth: 1,
+    paddingRight: 14,
+    borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: colors.border,
-    minWidth: 96,
+    minWidth: 92,
   },
   avgNum: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 28,
+    fontFamily: typography.fontFamily.black,
+    fontSize: 26,
     color: colors.foreground,
   },
   starsRow: {
@@ -578,14 +568,14 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   totalText: {
-    fontFamily: typography.fontFamily.regular,
+    fontFamily: typography.fontFamily.medium,
     fontSize: 11,
     color: colors.textSecondary,
     textAlign: "center",
   },
   barsBox: {
     flex: 1,
-    gap: 4,
+    gap: 5,
   },
   barRow: {
     flexDirection: "row",
@@ -594,7 +584,7 @@ const styles = StyleSheet.create({
   },
   barStar: {
     width: 24,
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: 11,
     color: colors.textSecondary,
   },
@@ -602,26 +592,30 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.white,
     overflow: "hidden",
   },
   barFill: {
     height: "100%",
     backgroundColor: colors.brandAmber,
     borderRadius: 3,
+    overflow: "hidden",
   },
   barCount: {
     width: 20,
     textAlign: "right",
-    fontFamily: typography.fontFamily.regular,
+    fontFamily: typography.fontFamily.medium,
     fontSize: 11,
     color: colors.textSecondary,
+  },
+  skeletonList: {
+    gap: 10,
   },
   emptyBox: {
     paddingVertical: 18,
     alignItems: "center",
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
     paddingHorizontal: 14,
   },
   emptyTitle: {
@@ -640,11 +634,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   reviewCard: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
+    padding: 13,
     gap: 6,
   },
   reviewTop: {
@@ -656,7 +648,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.success,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: radius.xs,
+    borderRadius: radius.full,
   },
   ratingTagText: {
     fontFamily: typography.fontFamily.bold,
@@ -707,41 +699,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 11,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceWarm,
   },
   loadMoreText: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: 12.5,
     color: colors.foreground,
   },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: "flex-end",
+  pressed: {
+    opacity: 0.8,
   },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay,
-  },
-  modalSheet: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    padding: 20,
-    paddingBottom: 34,
-    gap: 12,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  modalTitle: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 17,
-    color: colors.foreground,
+  sheetForm: {
+    gap: 10,
   },
   fieldLabel: {
     fontFamily: typography.fontFamily.semibold,
@@ -755,27 +725,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   textInput: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontFamily: typography.fontFamily.regular,
     fontSize: 13.5,
     color: colors.foreground,
-  },
-  submitBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.lg,
-    height: 46,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 6,
-  },
-  submitBtnText: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 14,
-    color: colors.primaryForeground,
   },
 });

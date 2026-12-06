@@ -1,15 +1,9 @@
 import { useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Info, Ruler, X } from "lucide-react-native";
-import { colors, radius, typography } from "@/theme";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Info } from "lucide-react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, radius, shadows, typography } from "@/theme";
 
 type Props = {
   visible: boolean;
@@ -28,212 +22,132 @@ const SIZE_CHART = [
 ];
 
 export function SizeGuideModal({ visible, onClose }: Props) {
-  const insets = useSafeAreaInsets();
   const [unit, setUnit] = useState<Unit>("cm");
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Size Guide"
+      subtitle="Body measurements & fit guidance"
+      maxHeightPct="84%"
     >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View
-          style={[
-            styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, 20) + 12 },
-          ]}
-        >
-          {/* Handle bar */}
-          <View style={styles.handleBar} />
+      <View style={styles.content}>
+        <View style={styles.unitSwitcher}>
+          <Pressable
+            onPress={() => {
+              triggerHaptic("selection");
+              setUnit("cm");
+            }}
+            style={[styles.unitTab, unit === "cm" && styles.unitTabActive]}
+          >
+            <Text
+              style={[
+                styles.unitLabel,
+                unit === "cm" && styles.unitLabelActive,
+              ]}
+            >
+              Centimeters (cm)
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              triggerHaptic("selection");
+              setUnit("in");
+            }}
+            style={[styles.unitTab, unit === "in" && styles.unitTabActive]}
+          >
+            <Text
+              style={[
+                styles.unitLabel,
+                unit === "in" && styles.unitLabelActive,
+              ]}
+            >
+              Inches (in)
+            </Text>
+          </Pressable>
+        </View>
 
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Ruler size={18} color={colors.foreground} />
-              <Text style={styles.title}>Size Guide</Text>
-            </View>
-            <Pressable hitSlop={10} onPress={onClose} style={styles.closeBtn}>
-              <X size={20} color={colors.foreground} />
-            </Pressable>
+        <View style={styles.tableContainer}>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.th, styles.colSize]}>Size</Text>
+            <Text style={styles.th}>Bust</Text>
+            <Text style={styles.th}>Waist</Text>
+            <Text style={styles.th}>Hip</Text>
+            <Text style={styles.th}>Length</Text>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-            {/* Unit Switcher */}
-            <View style={styles.unitSwitcher}>
-              <Pressable
-                onPress={() => setUnit("cm")}
-                style={[styles.unitTab, unit === "cm" && styles.unitTabActive]}
-              >
-                <Text
-                  style={[
-                    styles.unitLabel,
-                    unit === "cm" && styles.unitLabelActive,
-                  ]}
-                >
-                  Centimeters (cm)
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setUnit("in")}
-                style={[styles.unitTab, unit === "in" && styles.unitTabActive]}
-              >
-                <Text
-                  style={[
-                    styles.unitLabel,
-                    unit === "in" && styles.unitLabelActive,
-                  ]}
-                >
-                  Inches (in)
-                </Text>
-              </Pressable>
+          {SIZE_CHART.map((row, index) => (
+            <View
+              key={row.size}
+              style={[
+                styles.tableRow,
+                index % 2 === 1 && styles.tableRowAlt,
+              ]}
+            >
+              <Text style={[styles.td, styles.colSize, styles.tdBold]}>
+                {row.size}
+              </Text>
+              <Text style={styles.td}>{row.bust[unit]}</Text>
+              <Text style={styles.td}>{row.waist[unit]}</Text>
+              <Text style={styles.td}>{row.hip[unit]}</Text>
+              <Text style={styles.td}>{row.length[unit]}</Text>
             </View>
+          ))}
+        </View>
 
-            {/* Size Table */}
-            <View style={styles.tableContainer}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.th, styles.colSize]}>Size</Text>
-                <Text style={styles.th}>Bust</Text>
-                <Text style={styles.th}>Waist</Text>
-                <Text style={styles.th}>Hip</Text>
-                <Text style={styles.th}>Length</Text>
-              </View>
+        <View style={styles.fitBox}>
+          <View style={styles.fitHeader}>
+            <Info size={16} color={colors.warning} />
+            <Text style={styles.fitTitle}>Nilescart Fit Recommendation</Text>
+          </View>
+          <Text style={styles.fitText}>
+            • Regular fit: Fits true to size. If you prefer a relaxed or oversized drape, we recommend ordering one size up.
+          </Text>
+          <Text style={styles.fitText}>
+            • Stretch: Medium stretch fabric tailored to adapt to individual body silhouettes.
+          </Text>
+        </View>
 
-              {SIZE_CHART.map((row, index) => (
-                <View
-                  key={row.size}
-                  style={[
-                    styles.tableRow,
-                    index % 2 === 1 && styles.tableRowAlt,
-                  ]}
-                >
-                  <Text style={[styles.td, styles.colSize, styles.tdBold]}>
-                    {row.size}
-                  </Text>
-                  <Text style={styles.td}>{row.bust[unit]}</Text>
-                  <Text style={styles.td}>{row.waist[unit]}</Text>
-                  <Text style={styles.td}>{row.hip[unit]}</Text>
-                  <Text style={styles.td}>{row.length[unit]}</Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Fit Tips */}
-            <View style={styles.fitBox}>
-              <View style={styles.fitHeader}>
-                <Info size={16} color={colors.warning} />
-                <Text style={styles.fitTitle}>Nilescart Fit Recommendation</Text>
-              </View>
-              <Text style={styles.fitText}>
-                • Regular fit: Fits true to size. If you prefer a relaxed or oversized drape, we recommend ordering one size up.
-              </Text>
-              <Text style={styles.fitText}>
-                • Stretch: Medium stretch fabric tailored to adapt to individual body silhouettes.
-              </Text>
-            </View>
-
-            {/* How to measure */}
-            <View style={styles.measureBox}>
-              <Text style={styles.measureTitle}>How to measure</Text>
-              <Text style={styles.measureStep}>
-                <Text style={styles.measureStepBold}>1. Bust: </Text>
-                Measure across the fullest part of your chest with arms relaxed.
-              </Text>
-              <Text style={styles.measureStep}>
-                <Text style={styles.measureStepBold}>2. Waist: </Text>
-                Measure around your natural waistline, keeping the tape comfortably loose.
-              </Text>
-              <Text style={styles.measureStep}>
-                <Text style={styles.measureStepBold}>3. Hips: </Text>
-                Measure around the fullest part of your hips and seat.
-              </Text>
-            </View>
-          </ScrollView>
+        <View style={styles.measureBox}>
+          <Text style={styles.measureTitle}>How to measure</Text>
+          <Text style={styles.measureStep}>
+            <Text style={styles.measureStepBold}>1. Bust: </Text>
+            Measure across the fullest part of your chest with arms relaxed.
+          </Text>
+          <Text style={styles.measureStep}>
+            <Text style={styles.measureStepBold}>2. Waist: </Text>
+            Measure around your natural waistline, keeping the tape comfortably loose.
+          </Text>
+          <Text style={styles.measureStep}>
+            <Text style={styles.measureStepBold}>3. Hips: </Text>
+            Measure around the fullest part of your hips and seat.
+          </Text>
         </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    flex: 1,
-  },
-  sheet: {
-    backgroundColor: colors.brandWhite,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: "85%",
-  },
-  handleBar: {
-    width: 40,
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    alignSelf: "center",
-    marginTop: 10,
-    marginBottom: 8,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  title: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: typography.size.lg,
-    color: colors.foreground,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.imagePlaceholder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   content: {
-    padding: 20,
     gap: 16,
   },
   unitSwitcher: {
     flexDirection: "row",
-    backgroundColor: colors.imagePlaceholder,
-    padding: 3,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceWarm,
+    padding: 4,
+    borderRadius: radius.xl,
   },
   unitTab: {
     flex: 1,
     paddingVertical: 8,
     alignItems: "center",
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
   },
   unitTabActive: {
     backgroundColor: colors.brandWhite,
-    shadowColor: colors.foreground,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
+    ...shadows.xs,
   },
   unitLabel: {
     fontFamily: typography.fontFamily.medium,
@@ -245,36 +159,31 @@ const styles = StyleSheet.create({
     color: colors.foreground,
   },
   tableContainer: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
     overflow: "hidden",
   },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: colors.brandCream,
+    backgroundColor: colors.brandInk,
     paddingVertical: 10,
     paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   th: {
     flex: 1,
     fontFamily: typography.fontFamily.bold,
-    fontSize: 12,
-    color: colors.foreground,
+    fontSize: 11.5,
+    color: colors.brandYellow,
     textAlign: "center",
   },
   tableRow: {
     flexDirection: "row",
     paddingVertical: 10,
     paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSoft,
     alignItems: "center",
   },
   tableRowAlt: {
-    backgroundColor: colors.creamSoft,
+    backgroundColor: "rgba(255, 255, 255, 0.55)",
   },
   td: {
     flex: 1,
@@ -290,11 +199,9 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.bold,
   },
   fitBox: {
-    backgroundColor: colors.amberMuted,
-    borderWidth: 1,
-    borderColor: colors.amberBorder,
+    backgroundColor: colors.warningLight,
     padding: 14,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     gap: 6,
   },
   fitHeader: {
@@ -318,13 +225,13 @@ const styles = StyleSheet.create({
   },
   measureBox: {
     gap: 6,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   measureTitle: {
     fontFamily: typography.fontFamily.bold,
     fontSize: typography.size.sm,
     color: colors.foreground,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   measureStep: {
     fontFamily: typography.fontFamily.regular,

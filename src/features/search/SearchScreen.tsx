@@ -12,8 +12,9 @@ import { Input } from "@/components/ui/Input";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { ProductListFooter } from "@/components/product/ProductListFooter";
 import { ShopSortSheet } from "@/components/shop/ShopSortSheet";
+import { triggerHaptic } from "@/utils/haptics";
 import { getSortLabel } from "@/utils/shopFilters";
-import { colors, radius, spacing, textStyles, typography } from "@/theme";
+import { colors, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import type { Category, Product, ProductsResponse } from "@/types/models";
 
 const PAGE_SIZE = 12;
@@ -137,15 +138,28 @@ export function SearchScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Sort by ${getSortLabel(sort)}`}
-          onPress={() => setSortSheetOpen(true)}
+          onPress={() => {
+            triggerHaptic("selection");
+            setSortSheetOpen(true);
+          }}
           style={({ pressed }) => [
             styles.sortBtn,
             sort !== "-createdAt" && styles.sortBtnActive,
             pressed && styles.chipPressed,
           ]}
         >
-          <ArrowUpDown size={13} color={colors.foreground} strokeWidth={2.2} />
-          <Text style={styles.sortBtnText} numberOfLines={1}>
+          <ArrowUpDown
+            size={13}
+            color={sort !== "-createdAt" ? colors.brandYellow : colors.foreground}
+            strokeWidth={2.2}
+          />
+          <Text
+            style={[
+              styles.sortBtnText,
+              sort !== "-createdAt" && styles.sortBtnTextActive,
+            ]}
+            numberOfLines={1}
+          >
             {getSortLabel(sort)}
           </Text>
         </Pressable>
@@ -203,7 +217,10 @@ export function SearchScreen() {
               {DEPARTMENT_ORDER.map((dept) => (
                 <Pressable
                   key={dept}
-                  onPress={() => router.replace(`/shop/${dept}`)}
+                  onPress={() => {
+                    triggerHaptic("selection");
+                    router.replace(`/shop/${dept}`);
+                  }}
                   style={({ pressed }) => [
                     styles.chip,
                     pressed && styles.chipPressed,
@@ -224,7 +241,10 @@ export function SearchScreen() {
                 {suggestedCategories.map((cat) => (
                   <Pressable
                     key={cat._id}
-                    onPress={() => router.replace(`/shop/${cat.slug}`)}
+                    onPress={() => {
+                      triggerHaptic("selection");
+                      router.replace(`/shop/${cat.slug}`);
+                    }}
                     style={({ pressed }) => [
                       styles.chip,
                       pressed && styles.chipPressed,
@@ -277,7 +297,7 @@ export function SearchScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   searchBar: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
@@ -290,7 +310,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   browseBox: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: spacing["3xl"],
     gap: spacing.xl,
@@ -308,18 +328,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    paddingHorizontal: spacing.md + 2,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md + 3,
+    paddingVertical: spacing.sm + 1,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.white,
+    ...shadows.xs,
   },
   chipPressed: {
-    opacity: 0.78,
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
   },
   chipText: {
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.size.sm,
     color: colors.foreground,
   },
@@ -328,11 +348,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm + 2,
   },
   countText: {
     flex: 1,
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: 12,
     color: colors.brandStone,
   },
@@ -340,22 +360,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     backgroundColor: colors.white,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 8,
     maxWidth: 160,
+    ...shadows.xs,
   },
   sortBtnActive: {
-    borderColor: colors.black,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brandInk,
   },
   sortBtnText: {
     fontFamily: typography.fontFamily.semibold,
     fontSize: 12,
     color: colors.foreground,
     flexShrink: 1,
+  },
+  sortBtnTextActive: {
+    color: colors.white,
   },
 });

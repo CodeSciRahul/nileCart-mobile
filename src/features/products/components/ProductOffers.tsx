@@ -1,18 +1,14 @@
 import { useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronRight, Percent, Tag, X } from "lucide-react-native";
+import { Check, ChevronRight, Percent, Tag } from "lucide-react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { GradientSurface } from "@/components/ui/GradientSurface";
 import { queryKeys } from "@/constants/queryKeys";
 import { getActiveCoupons } from "@/services/couponService";
 import { useUiStore } from "@/store/uiStore";
-import { colors, radius, typography } from "@/theme";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 
 type CouponOffer = {
   code?: string;
@@ -37,19 +33,20 @@ export function ProductOffers() {
     (c) => Boolean(c.code)
   );
 
-  // Match website behavior: render offer cards only when real backend offers are active
+  // Render offer cards only when real backend offers are active
   if (!coupons.length) {
     return null;
   }
 
   const handleSelect = (code?: string) => {
     if (!code) return;
+    triggerHaptic("light");
     setSelectedCode(code);
     showToast(`Use code ${code} in your Shopping Bag at checkout`, "success");
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleLeft}>
           <Tag size={15} color={colors.brandAmber} strokeWidth={2.2} />
@@ -57,14 +54,17 @@ export function ProductOffers() {
         </View>
         {coupons.length > 1 ? (
           <Pressable
-            onPress={() => setModalVisible(true)}
-            style={styles.viewAllBtn}
+            onPress={() => {
+              triggerHaptic("selection");
+              setModalVisible(true);
+            }}
+            style={({ pressed }) => [styles.viewAllBtn, pressed && styles.pressed]}
             hitSlop={8}
           >
             <Text style={styles.viewAllText}>
               View All ({coupons.length})
             </Text>
-            <ChevronRight size={14} color={colors.foreground} />
+            <ChevronRight size={13} color={colors.foreground} />
           </Pressable>
         ) : null}
       </View>
@@ -81,8 +81,13 @@ export function ProductOffers() {
             <Pressable
               key={code || idx}
               onPress={() => handleSelect(code)}
-              style={styles.offerCard}
+              style={({ pressed }) => [styles.offerCard, pressed && styles.pressed]}
             >
+              <GradientSurface
+                colors={gradients.amberSoftWash}
+                direction="diagonal"
+                borderRadius={radius.xl}
+              />
               <View style={styles.offerTop}>
                 <Percent size={12} color={colors.brandInk} />
                 <Text style={styles.offerTitle} numberOfLines={1}>
@@ -99,6 +104,13 @@ export function ProductOffers() {
                 <View
                   style={[styles.copyBtn, isSelected && styles.copyBtnCopied]}
                 >
+                  {!isSelected ? (
+                    <GradientSurface
+                      colors={gradients.primaryCta}
+                      direction="horizontal"
+                      borderRadius={radius.full}
+                    />
+                  ) : null}
                   {isSelected ? (
                     <>
                       <Check size={11} color={colors.white} />
@@ -114,64 +126,56 @@ export function ProductOffers() {
         })}
       </ScrollView>
 
-      <Modal
+      <BottomSheet
         visible={modalVisible}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setModalVisible(false)}
+        onClose={() => setModalVisible(false)}
+        title="All Active Coupons"
+        subtitle="Tap a code to note it for checkout"
+        maxHeightPct="72%"
       >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setModalVisible(false)}
-          />
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>All Active Coupons</Text>
-              <Pressable onPress={() => setModalVisible(false)} hitSlop={8}>
-                <X size={20} color={colors.foreground} />
-              </Pressable>
-            </View>
-            {coupons.map((offer, idx) => {
-              const code = offer.code || "";
-              return (
-                <View key={code || idx} style={styles.modalCard}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.modalOfferTitle}>{code}</Text>
-                    <Text style={styles.modalOfferDesc}>
-                      {offer.description ||
-                        "Eligible at checkout when minimum requirements are met."}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => handleSelect(code)}
-                    style={styles.modalCopyBtn}
-                  >
-                    <Text style={styles.modalCopyText}>
-                      {selectedCode === code ? "NOTED" : "SELECT"}
-                    </Text>
-                  </Pressable>
+        <View style={styles.sheetList}>
+          {coupons.map((offer, idx) => {
+            const code = offer.code || "";
+            const isSelected = selectedCode === code;
+            return (
+              <View key={code || idx} style={styles.modalCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalOfferTitle}>{code}</Text>
+                  <Text style={styles.modalOfferDesc}>
+                    {offer.description ||
+                      "Eligible at checkout when minimum requirements are met."}
+                  </Text>
                 </View>
-              );
-            })}
-          </View>
+                <Pressable
+                  onPress={() => handleSelect(code)}
+                  style={[styles.modalCopyBtn, isSelected && styles.copyBtnCopied]}
+                >
+                  <Text style={styles.modalCopyText}>
+                    {isSelected ? "NOTED" : "SELECT"}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
         </View>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  card: {
+    marginHorizontal: spacing.md,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.card,
-    paddingVertical: 14,
+    paddingVertical: spacing.lg,
+    ...shadows.card,
   },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     marginBottom: 12,
   },
   titleLeft: {
@@ -188,24 +192,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceWarm,
   },
   viewAllText: {
     fontFamily: typography.fontFamily.semibold,
-    fontSize: 12,
+    fontSize: 11.5,
     color: colors.foreground,
   },
   cardsRow: {
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     gap: 10,
   },
   offerCard: {
     width: 245,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
     padding: 12,
     gap: 8,
+    overflow: "hidden",
   },
   offerTop: {
     flexDirection: "row",
@@ -234,10 +241,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.brandAmber,
     borderStyle: "dashed",
-    borderRadius: radius.xs,
+    borderRadius: radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: colors.warningLight,
+    backgroundColor: colors.white,
   },
   codeText: {
     fontFamily: typography.fontFamily.bold,
@@ -251,8 +258,9 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: colors.primary,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.xs,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    overflow: "hidden",
   },
   copyBtnCopied: {
     backgroundColor: colors.success,
@@ -263,42 +271,20 @@ const styles = StyleSheet.create({
     color: colors.white,
     letterSpacing: 0.4,
   },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: "flex-end",
+  pressed: {
+    opacity: 0.82,
+    transform: [{ scale: 0.98 }],
   },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay,
-  },
-  modalSheet: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    padding: 20,
-    paddingBottom: 34,
-    gap: 12,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  modalTitle: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 16,
-    color: colors.foreground,
+  sheetList: {
+    gap: 10,
   },
   modalCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    padding: 14,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
   },
   modalOfferTitle: {
     fontFamily: typography.fontFamily.bold,
@@ -313,9 +299,9 @@ const styles = StyleSheet.create({
   },
   modalCopyBtn: {
     backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.full,
   },
   modalCopyText: {
     fontFamily: typography.fontFamily.bold,

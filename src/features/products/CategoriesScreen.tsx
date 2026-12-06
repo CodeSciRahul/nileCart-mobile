@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +17,10 @@ import { getCategoryNavigation, getCategoryTree } from "@/services/categoryServi
 import { AppHeader } from "@/components/layout/AppHeader";
 import { CategoryCard } from "@/components/product/CategoryCard";
 import { ErrorState } from "@/components/ui/EmptyState";
-import { colors, radius, spacing, textStyles, typography } from "@/theme";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import type { Category } from "@/types/models";
 
 function topLevelCategories(categories: Category[]): Category[] {
@@ -34,8 +37,14 @@ function getSubcategories(cat: Category): Category[] {
 }
 
 export function CategoriesScreen() {
+  const { width } = useWindowDimensions();
   const [department, setDepartment] = useState<string>(
     DEPARTMENT_ORDER[0] || "men"
+  );
+  const gridColumns = width >= 720 ? 4 : 3;
+  const tileGap = spacing.md;
+  const tileWidth = Math.floor(
+    (width - spacing.lg * 2 - tileGap * (gridColumns - 1)) / gridColumns
   );
 
   const navQuery = useQuery({
@@ -78,8 +87,21 @@ export function CategoriesScreen() {
       <AppHeader title="Categories" />
 
       {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+        <View style={styles.skeletonWrap}>
+          <View style={styles.skeletonDepts}>
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} width={84} height={36} borderRadius={radius.full} />
+            ))}
+          </View>
+          <Skeleton height={84} borderRadius={radius["2xl"]} />
+          <View style={[styles.grid, { gap: tileGap }]}>
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <View key={`cat-sk-${idx}`} style={[styles.skeletonTile, { width: tileWidth }]}>
+                <Skeleton width={76} height={76} borderRadius={radius.full} />
+                <Skeleton width={64} height={12} borderRadius={radius.sm} />
+              </View>
+            ))}
+          </View>
         </View>
       ) : treeQuery.isError && !navDepartments.length && !categories.length ? (
         <ErrorState
@@ -104,9 +126,19 @@ export function CategoriesScreen() {
                   key={key}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  onPress={() => setDepartment(key)}
+                  onPress={() => {
+                    triggerHaptic("selection");
+                    setDepartment(key);
+                  }}
                   style={[styles.deptChip, active && styles.deptChipActive]}
                 >
+                  {active ? (
+                    <GradientSurface
+                      colors={gradients.primaryCta}
+                      direction="horizontal"
+                      borderRadius={radius.full}
+                    />
+                  ) : null}
                   <Text
                     numberOfLines={1}
                     style={[styles.deptLabel, active && styles.deptLabelActive]}
@@ -133,25 +165,35 @@ export function CategoriesScreen() {
               />
             }
           >
-            {/* Department Header Banner (MobileCategorySidebar parity) */}
-            <View style={styles.deptBanner}>
+            {/* Department Header Banner */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`View all ${departmentLabel}`}
+              onPress={() => {
+                triggerHaptic("light");
+                router.push(`/shop/${department}`);
+              }}
+              style={({ pressed }) => [styles.deptBanner, pressed && styles.pressed]}
+            >
+              <GradientSurface
+                colors={gradients.obsidianPromo}
+                direction="diagonal"
+                borderRadius={radius["2xl"]}
+              />
               <View>
                 <Text style={styles.deptBannerKicker}>Department</Text>
                 <Text style={styles.deptBannerTitle}>{departmentLabel}</Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`View all ${departmentLabel}`}
-                onPress={() => router.push(`/shop/${department}`)}
-                style={({ pressed }) => [
-                  styles.viewAllBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
+              <View style={styles.viewAllBtn}>
+                <GradientSurface
+                  colors={gradients.yellowCta}
+                  direction="horizontal"
+                  borderRadius={radius.full}
+                />
                 <Text style={styles.viewAllText}>View all</Text>
-                <ArrowRight size={14} color={colors.foreground} strokeWidth={2} />
-              </Pressable>
-            </View>
+                <ArrowRight size={13} color={colors.brandInk} strokeWidth={2.2} />
+              </View>
+            </Pressable>
 
             {categories.length === 0 ? (
               <View style={styles.emptyCard}>
@@ -198,11 +240,11 @@ export function CategoriesScreen() {
                         </Pressable>
                       </View>
 
-                      <View style={styles.grid}>
+                      <View style={[styles.grid, { gap: tileGap }]}>
                         {displayTiles.map((tile, tIdx) => (
                           <View
                             key={tile._id || tile.slug || `${index}-${tIdx}`}
-                            style={styles.tileWrap}
+                            style={{ width: tileWidth }}
                           >
                             <CategoryCard
                               category={tile}
@@ -276,54 +318,60 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  center: {
-    flex: 1,
+  skeletonWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.xl,
+  },
+  skeletonDepts: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  skeletonTile: {
     alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.sm,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
   deptScroll: {
     flexGrow: 0,
     flexShrink: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
   deptRow: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm + 2,
     gap: spacing.sm,
     alignItems: "center",
   },
   deptChip: {
-    paddingHorizontal: spacing.md + 2,
+    paddingHorizontal: spacing.md + 3,
     paddingVertical: 8,
     borderRadius: radius.full,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.white,
     flexShrink: 0,
+    overflow: "hidden",
+    ...shadows.xs,
   },
   deptChipActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
   deptLabel: {
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: 13,
     color: colors.mutedForeground,
   },
   deptLabelActive: {
-    color: colors.primaryForeground,
-    fontFamily: typography.fontFamily.semibold,
+    color: colors.brandYellow,
+    fontFamily: typography.fontFamily.bold,
   },
   listScroll: {
     flex: 1,
   },
   list: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing["5xl"],
     gap: spacing.xl,
   },
@@ -331,38 +379,38 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
+    backgroundColor: colors.brandInk,
+    borderRadius: radius["2xl"],
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
+    overflow: "hidden",
+    ...shadows.md,
   },
   deptBannerKicker: {
     ...textStyles.eyebrow,
-    color: colors.brandAmber,
+    color: colors.brandYellow,
   },
   deptBannerTitle: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: typography.size.lg,
-    color: colors.foreground,
+    fontFamily: typography.fontFamily.black,
+    fontSize: typography.size.xl,
+    color: colors.white,
     marginTop: 2,
   },
   viewAllBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 7,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    backgroundColor: colors.brandYellow,
+    overflow: "hidden",
+    ...shadows.xs,
   },
   viewAllText: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: typography.size.xs,
-    color: colors.foreground,
+    color: colors.brandInk,
   },
   sections: {
     gap: spacing["2xl"],
@@ -389,12 +437,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandAmber,
   },
   sectionTitle: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: typography.size.md,
     color: colors.foreground,
   },
   sectionAllLink: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: typography.size.xs,
     color: colors.brandAmber,
     textTransform: "uppercase",
@@ -403,19 +451,14 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.md,
-  },
-  tileWrap: {
-    width: "30%",
   },
   emptyCard: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     padding: spacing.xl,
     alignItems: "center",
     gap: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.white,
+    ...shadows.card,
   },
   emptyText: {
     ...textStyles.bodySecondary,
@@ -433,9 +476,7 @@ const styles = StyleSheet.create({
     color: colors.primaryForeground,
   },
   discoverSection: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.md,
   },
   discoverTitle: {
@@ -451,15 +492,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: spacing.sm + 3,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.white,
+    ...shadows.xs,
   },
   discoverLabel: {
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.size.xs,
     color: colors.foreground,
   },

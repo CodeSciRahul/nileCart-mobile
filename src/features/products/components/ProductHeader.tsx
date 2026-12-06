@@ -1,7 +1,14 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+} from "react-native-reanimated";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, Heart, Share2, ShoppingBag } from "lucide-react-native";
+import { SPRING_POP, SPRING_SNAPPY, triggerHaptic } from "@/utils/haptics";
 import { colors, radius, shadows, typography } from "@/theme";
 
 type Props = {
@@ -18,7 +25,14 @@ export function ProductHeader({
   cartCount = 0,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const heartScale = useSharedValue(1);
+
+  const heartAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }));
+
   const handleBack = () => {
+    triggerHaptic("selection");
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -26,7 +40,17 @@ export function ProductHeader({
     }
   };
 
+  const handleWishlist = () => {
+    triggerHaptic("medium");
+    heartScale.value = withSequence(
+      withSpring(1.3, SPRING_POP),
+      withSpring(1, SPRING_SNAPPY)
+    );
+    onToggleWishlist();
+  };
+
   const handleCart = () => {
+    triggerHaptic("selection");
     router.push("/(tabs)/cart");
   };
 
@@ -35,42 +59,51 @@ export function ProductHeader({
       style={[styles.container, { top: Math.max(insets.top, 8) + 6 }]}
       pointerEvents="box-none"
     >
-      {/* Back Button on Image */}
       <Pressable
         accessibilityLabel="Go back"
         accessibilityRole="button"
         hitSlop={8}
         onPress={handleBack}
-        style={styles.iconCircle}
+        style={({ pressed }) => [styles.iconCircle, pressed && styles.pressed]}
       >
-        <ChevronLeft size={22} color={colors.foreground} strokeWidth={2.2} />
+        <ChevronLeft size={21} color={colors.foreground} strokeWidth={2.2} />
       </Pressable>
 
-      {/* Floating Action Icons on Image (Share, Wishlist, Bag) */}
       <View style={styles.rightActions} pointerEvents="box-none">
         <Pressable
           accessibilityLabel="Share product"
           accessibilityRole="button"
           hitSlop={8}
-          onPress={onShare}
-          style={styles.iconCircle}
+          onPress={() => {
+            triggerHaptic("selection");
+            onShare();
+          }}
+          style={({ pressed }) => [styles.iconCircle, pressed && styles.pressed]}
         >
           <Share2 size={18} color={colors.foreground} strokeWidth={2} />
         </Pressable>
 
         <Pressable
-          accessibilityLabel={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+          accessibilityLabel={
+            isWishlisted ? "Remove from wishlist" : "Add to wishlist"
+          }
           accessibilityRole="button"
           hitSlop={8}
-          onPress={onToggleWishlist}
-          style={[styles.iconCircle, isWishlisted && styles.iconCircleWishlisted]}
+          onPress={handleWishlist}
+          style={({ pressed }) => [
+            styles.iconCircle,
+            isWishlisted && styles.iconCircleWishlisted,
+            pressed && styles.pressed,
+          ]}
         >
-          <Heart
-            size={19}
-            color={isWishlisted ? colors.destructive : colors.foreground}
-            fill={isWishlisted ? colors.destructive : "transparent"}
-            strokeWidth={2}
-          />
+          <Animated.View style={heartAnimStyle}>
+            <Heart
+              size={18}
+              color={isWishlisted ? colors.destructive : colors.foreground}
+              fill={isWishlisted ? colors.destructive : "transparent"}
+              strokeWidth={2}
+            />
+          </Animated.View>
         </Pressable>
 
         <Pressable
@@ -78,9 +111,9 @@ export function ProductHeader({
           accessibilityRole="button"
           hitSlop={8}
           onPress={handleCart}
-          style={styles.iconCircle}
+          style={({ pressed }) => [styles.iconCircle, pressed && styles.pressed]}
         >
-          <ShoppingBag size={19} color={colors.foreground} strokeWidth={2} />
+          <ShoppingBag size={18} color={colors.foreground} strokeWidth={2} />
           {cartCount > 0 ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>
@@ -104,28 +137,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     backgroundColor: "transparent",
   },
   rightActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
   iconCircle: {
     width: 40,
     height: 40,
     borderRadius: radius.full,
-    backgroundColor: colors.whiteOverlay,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
     alignItems: "center",
     justifyContent: "center",
-    ...shadows.sm,
+    ...shadows.md,
   },
   iconCircleWishlisted: {
-    backgroundColor: colors.whiteOverlay,
-    borderColor: colors.destructiveBorder,
+    backgroundColor: colors.destructiveLight,
+  },
+  pressed: {
+    opacity: 0.84,
+    transform: [{ scale: 0.94 }],
   },
   badge: {
     position: "absolute",
@@ -134,17 +168,17 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.brandAmber,
+    backgroundColor: colors.brandInk,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: colors.brandWhite,
+    borderColor: colors.white,
   },
   badgeText: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: 9,
-    color: colors.foreground,
+    color: colors.brandYellow,
     lineHeight: 11,
   },
 });

@@ -14,9 +14,11 @@ import { queryKeys } from "@/constants/queryKeys";
 import { DEPARTMENT_LABELS, DEPARTMENT_ORDER, SITE } from "@/constants";
 import { getSubCategories } from "@/services/categoryService";
 import { CategoryCard } from "@/components/product/CategoryCard";
+import { GradientSurface } from "@/components/ui/GradientSurface";
 import { CategoryCardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
-import { colors, spacing, textStyles, typography } from "@/theme";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import type { Category } from "@/types/models";
 
 /**
@@ -58,29 +60,35 @@ export function CollectionsScreen() {
       ]}
     >
       <View style={styles.heroPanel}>
+        <GradientSurface
+          colors={gradients.obsidianPromo}
+          direction="diagonal"
+          borderRadius={radius["2xl"]}
+        />
         <Text style={styles.eyebrow}>Collections</Text>
         <Text style={styles.brandHeading}>{SITE.name.toLowerCase()}</Text>
-        <Text style={styles.subheading}>Shop landing</Text>
-        <Text style={styles.description}>
-          Start with a department or dive into a category — every path leads to
-          live product inventory.
-        </Text>
+        <Text style={styles.subheading}>Curated departments & seasonal edits</Text>
       </View>
 
       <View style={styles.block}>
         <Text style={styles.blockTitle}>Departments</Text>
-        {DEPARTMENT_ORDER.map((key) => (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            accessibilityLabel={`Open ${DEPARTMENT_LABELS[key]}`}
-            onPress={() => router.push(`/shop/${key}`)}
-            style={({ pressed }) => [styles.deptRow, pressed && styles.pressed]}
-          >
-            <Text style={styles.deptLabel}>{DEPARTMENT_LABELS[key]}</Text>
-            <Text style={styles.deptAction}>Open →</Text>
-          </Pressable>
-        ))}
+        <View style={styles.deptList}>
+          {DEPARTMENT_ORDER.map((key) => (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${DEPARTMENT_LABELS[key]}`}
+              onPress={() => {
+                triggerHaptic("selection");
+                router.push(`/shop/${key}`);
+              }}
+              style={({ pressed }) => [styles.deptRow, pressed && styles.pressed]}
+            >
+              <Text style={styles.deptLabel}>{DEPARTMENT_LABELS[key]}</Text>
+              <Text style={styles.deptAction}>Explore →</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       <View style={styles.block}>
@@ -128,71 +136,76 @@ const styles = StyleSheet.create({
     paddingBottom: spacing["3xl"],
   },
   heroPanel: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing["2xl"],
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSoft,
+    paddingVertical: spacing.xl,
+    borderRadius: radius["2xl"],
+    backgroundColor: colors.brandInk,
+    overflow: "hidden",
+    ...shadows.md,
   },
   eyebrow: {
     ...textStyles.eyebrow,
-    color: colors.brandAmber,
-    letterSpacing: 2.5,
+    color: colors.brandYellow,
+    letterSpacing: 2.2,
   },
   brandHeading: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
     fontFamily: typography.fontFamily.black,
-    fontSize: 34,
-    lineHeight: 38,
+    fontSize: 30,
+    lineHeight: 34,
     letterSpacing: -0.8,
-    color: colors.foreground,
+    color: colors.white,
   },
   subheading: {
-    marginTop: 2,
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 20,
-    lineHeight: 26,
-    color: colors.brandStone,
-  },
-  description: {
-    marginTop: spacing.sm + 2,
-    ...textStyles.bodySecondary,
+    marginTop: 4,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: colors.disabledText,
   },
   block: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing["2xl"],
+    paddingTop: spacing.xl,
   },
   blockTitle: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 18,
+    lineHeight: 24,
     color: colors.foreground,
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
   },
   blockSub: {
     ...textStyles.bodySecondary,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  deptList: {
+    gap: spacing.sm,
   },
   deptRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: spacing.md + 2,
-    borderTopWidth: 1,
-    borderTopColor: colors.inkMuted,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.xl,
+    backgroundColor: colors.white,
+    ...shadows.xs,
   },
   deptLabel: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 20,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 16,
     color: colors.foreground,
   },
   deptAction: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 13,
-    color: colors.brandStone,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 12.5,
+    color: colors.brandAmber,
   },
   pressed: {
-    opacity: 0.72,
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
   grid: {
     flexDirection: "row",

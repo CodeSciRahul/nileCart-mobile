@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +17,7 @@ import { getWishlist, toggleWishlist } from "@/services/wishlistService";
 import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
 import { savePendingAuthIntent } from "@/store/authIntentStore";
-import { colors, typography } from "@/theme";
+import { colors, radius, spacing, typography } from "@/theme";
 import type { Product, ProductVariant } from "@/types/models";
 import {
   getBrandName,
@@ -30,6 +30,7 @@ import { getDiscountPercent } from "@/utils/format";
 import { shareProduct } from "@/utils/productShare";
 import { navigateBackOrFallback } from "@/utils/navigation";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { ProductHeader } from "./components/ProductHeader";
 import { ProductGallery } from "./components/ProductGallery";
 import { ProductPriceBlock } from "./components/ProductPriceBlock";
@@ -48,6 +49,7 @@ type Props = {
 
 export function ProductDetailScreen({ slug }: Props) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const showToast = useUiStore((s) => s.showToast);
@@ -337,10 +339,17 @@ export function ProductDetailScreen({ slug }: Props) {
   };
 
   if (productQuery.isLoading) {
+    const heroHeight = Math.min(Math.round(width * 1.12), 540);
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.brandAmber} size="large" />
-        <Text style={styles.loadingText}>Loading product details...</Text>
+      <View style={styles.screen}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.skeletonWrap}>
+          <Skeleton width={width} height={heroHeight} borderRadius={0} />
+          <View style={styles.skeletonCards}>
+            <Skeleton height={152} borderRadius={radius["2xl"]} />
+            <Skeleton height={180} borderRadius={radius["2xl"]} />
+            <Skeleton height={120} borderRadius={radius["2xl"]} />
+          </View>
+        </ScrollView>
       </View>
     );
   }
@@ -408,8 +417,6 @@ export function ProductDetailScreen({ slug }: Props) {
           onPressReviews={scrollToReviews}
         />
 
-        <View style={styles.sectionGap} />
-
         <ProductVariantsSelector
           colorGroups={colorGroups}
           selectedColorKey={activeColorKey}
@@ -423,13 +430,9 @@ export function ProductDetailScreen({ slug }: Props) {
           onChangeQuantity={setQuantity}
         />
 
-        <View style={styles.sectionGap} />
-
         <ProductOffers />
 
         <ProductServices />
-
-        <View style={styles.sectionGap} />
 
         <ProductAccordion
           product={product}
@@ -445,19 +448,14 @@ export function ProductDetailScreen({ slug }: Props) {
         />
 
         {product.seller?.storeName ? (
-          <>
-            <View style={styles.sectionGap} />
-            <View
-              onLayout={(e) => {
-                storeYRef.current = e.nativeEvent.layout.y;
-              }}
-            >
-              <ProductStoreSection seller={product.seller} />
-            </View>
-          </>
+          <View
+            onLayout={(e) => {
+              storeYRef.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <ProductStoreSection seller={product.seller} />
+          </View>
         ) : null}
-
-        <View style={styles.sectionGap} />
 
         <View
           onLayout={(e) => {
@@ -470,8 +468,6 @@ export function ProductDetailScreen({ slug }: Props) {
             reviewCount={ratingCount}
           />
         </View>
-
-        <View style={styles.sectionGap} />
 
         <ProductRelated
           categoryId={product.category?._id}
@@ -504,10 +500,15 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    gap: spacing.md,
   },
-  sectionGap: {
-    height: 8,
-    backgroundColor: colors.surface,
+  skeletonWrap: {
+    gap: spacing.md,
+    paddingBottom: spacing["2xl"],
+  },
+  skeletonCards: {
+    paddingHorizontal: spacing.md,
+    gap: spacing.md,
   },
   center: {
     flex: 1,
@@ -515,12 +516,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
-  },
-  loadingText: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 13.5,
-    color: colors.textSecondary,
-    marginTop: 12,
   },
   errTitle: {
     fontFamily: typography.fontFamily.bold,

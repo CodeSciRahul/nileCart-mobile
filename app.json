@@ -166,7 +166,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Nilescart to access your location to automatically fill your delivery address."
+          "locationWhenInUsePermission": "Allow Nilescart to access your location to automatically fill your delivery address.",
+          "motionUsagePermission": "Nilescart does not use motion activity data. Motion activity APIs are included as part of its location library."
         }
       ]
     ],

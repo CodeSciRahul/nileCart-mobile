@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Animated,
-  Dimensions,
   FlatList,
   Modal,
   Platform,
@@ -9,9 +7,14 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { Image } from "expo-image";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ChevronLeft,
@@ -24,10 +27,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react-native";
-import { colors, radius, shadows, typography } from "@/theme";
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-const HERO_HEIGHT = Math.round(SCREEN_WIDTH * 1.18);
+import { AppImage } from "@/components/ui/AppImage";
+import { Badge } from "@/components/ui/Badge";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { SPRING_SNAPPY, triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 
 type Props = {
   images: string[];
@@ -40,30 +44,34 @@ type Props = {
 
 type ZoomableSlideProps = {
   uri: string;
+  width: number;
+  height: number;
   isZoomed: boolean;
   onToggleZoom: () => void;
 };
 
 function ZoomableLightboxSlide({
   uri,
+  width,
+  height,
   isZoomed,
   onToggleZoom,
 }: ZoomableSlideProps) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const scale = useSharedValue(1);
   const lastTapRef = useRef(0);
 
   useEffect(() => {
-    Animated.spring(scaleAnim, {
-      toValue: isZoomed ? 2 : 1,
-      useNativeDriver: true,
-      tension: 120,
-      friction: 14,
-    }).start();
-  }, [isZoomed, scaleAnim]);
+    scale.value = withSpring(isZoomed ? 2 : 1, SPRING_SNAPPY);
+  }, [isZoomed, scale]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const handlePress = () => {
     const now = Date.now();
     if (now - lastTapRef.current < 280) {
+      triggerHaptic("selection");
       onToggleZoom();
     }
     lastTapRef.current = now;
@@ -72,25 +80,29 @@ function ZoomableLightboxSlide({
   if (Platform.OS === "ios") {
     return (
       <ScrollView
-        style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT * 0.72 }}
-        contentContainerStyle={styles.lightboxSlideContent}
+        style={{ width, height: height * 0.72 }}
+        contentContainerStyle={[
+          styles.lightboxSlideContent,
+          { width, height: height * 0.72 },
+        ]}
         maximumZoomScale={3}
         minimumZoomScale={1}
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
         centerContent
       >
-        <Pressable onPress={handlePress} style={styles.lightboxPressable}>
+        <Pressable onPress={handlePress} style={[styles.lightboxPressable, { width }]}>
           <Animated.View
             style={[
               styles.lightboxImageWrap,
-              { transform: [{ scale: scaleAnim }] },
+              { width, height: height * 0.68 },
+              animStyle,
             ]}
           >
-            <Image
-              source={{ uri }}
-              style={styles.fullscreenImage}
+            <AppImage
+              uri={uri}
               contentFit="contain"
+              style={{ width, height: height * 0.68, backgroundColor: "transparent" }}
             />
           </Animated.View>
         </Pressable>
@@ -99,17 +111,21 @@ function ZoomableLightboxSlide({
   }
 
   return (
-    <Pressable onPress={handlePress} style={styles.lightboxSlide}>
+    <Pressable
+      onPress={handlePress}
+      style={[styles.lightboxSlide, { width, height: height * 0.7 }]}
+    >
       <Animated.View
         style={[
           styles.lightboxImageWrap,
-          { transform: [{ scale: scaleAnim }] },
+          { width, height: height * 0.68 },
+          animStyle,
         ]}
       >
-        <Image
-          source={{ uri }}
-          style={styles.fullscreenImage}
+        <AppImage
+          uri={uri}
           contentFit="contain"
+          style={{ width, height: height * 0.68, backgroundColor: "transparent" }}
         />
       </Animated.View>
     </Pressable>
@@ -124,7 +140,10 @@ export function ProductGallery({
   isTrending = false,
   isNewArrival = false,
 }: Props) {
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const heroHeight = Math.min(Math.round(width * 1.12), 540);
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [fullscreenIndex, setFullscreenIndex] = useState(0);
@@ -143,12 +162,14 @@ export function ProductGallery({
 
   const scrollMainTo = (index: number) => {
     const safeIdx = Math.max(0, Math.min(images.length - 1, index));
+    triggerHaptic("selection");
     setActiveIndex(safeIdx);
     mainListRef.current?.scrollToIndex({ index: safeIdx, animated: true });
   };
 
   const openFullscreen = (index: number) => {
     const safeIdx = Math.max(0, Math.min(images.length - 1, index));
+    triggerHaptic("light");
     setFullscreenIndex(safeIdx);
     setIsZoomed(false);
     setFullscreenOpen(true);
@@ -157,6 +178,7 @@ export function ProductGallery({
   const scrollLightboxTo = (index: number, animated = true) => {
     if (!images.length) return;
     const safeIdx = Math.max(0, Math.min(images.length - 1, index));
+    triggerHaptic("selection");
     setFullscreenIndex(safeIdx);
     setIsZoomed(false);
     lightboxListRef.current?.scrollToIndex({ index: safeIdx, animated });
@@ -171,13 +193,13 @@ export function ProductGallery({
       });
     }, 30);
     return () => clearTimeout(timer);
-  }, [fullscreenOpen, images.length]);
+  }, [fullscreenIndex, fullscreenOpen, images.length]);
 
   const showSaleBadge = isOnSale || discountPercent > 0;
 
   if (!images.length) {
     return (
-      <View style={styles.emptyHero}>
+      <View style={[styles.emptyHero, { width, height: heroHeight }]}>
         <Text style={styles.emptyText}>No product image available</Text>
       </View>
     );
@@ -185,7 +207,7 @@ export function ProductGallery({
 
   return (
     <View style={styles.wrapper}>
-      <View style={styles.heroContainer}>
+      <View style={[styles.heroContainer, { width, height: heroHeight }]}>
         <FlatList
           ref={mainListRef}
           data={images}
@@ -194,71 +216,76 @@ export function ProductGallery({
           showsHorizontalScrollIndicator={false}
           keyExtractor={(item, idx) => `${idx}-${item}`}
           getItemLayout={(_, index) => ({
-            length: SCREEN_WIDTH,
-            offset: SCREEN_WIDTH * index,
+            length: width,
+            offset: width * index,
             index,
           })}
           onMomentumScrollEnd={(e) => {
-            const nextIdx = Math.round(
-              e.nativeEvent.contentOffset.x / SCREEN_WIDTH
-            );
-            setActiveIndex(
-              Math.max(0, Math.min(images.length - 1, nextIdx))
-            );
+            if (width <= 0) return;
+            const nextIdx = Math.round(e.nativeEvent.contentOffset.x / width);
+            setActiveIndex(Math.max(0, Math.min(images.length - 1, nextIdx)));
           }}
           renderItem={({ item, index }) => (
             <Pressable
               onPress={() => openFullscreen(index)}
               style={({ pressed }) => [
-                styles.slide,
+                { width, height: heroHeight },
                 pressed && { opacity: 0.96 },
               ]}
               accessibilityRole="imagebutton"
               accessibilityLabel={`${title || "Product"} image ${index + 1} of ${images.length}. Tap to zoom.`}
             >
-              <Image
-                source={{ uri: item }}
+              <AppImage
+                uri={item}
+                alt={title}
+                priority={index === 0 ? "high" : "normal"}
                 style={styles.heroImage}
-                contentFit="cover"
-                transition={220}
               />
             </Pressable>
           )}
         />
 
-        {/* Website Top-Left Product Badges */}
+        <GradientSurface
+          colors={gradients.scrimDark}
+          direction="vertical"
+          style={styles.bottomScrim}
+        />
+
         {(showSaleBadge || isTrending || isNewArrival) ? (
           <View
             style={[
               styles.topBadges,
-              { top: Math.max(insets.top, 8) + 60 },
+              { top: Math.max(insets.top, 8) + 58 },
             ]}
             pointerEvents="none"
           >
             {showSaleBadge ? (
-              <View style={[styles.badge, styles.saleBadge]}>
-                <Tag size={10} color={colors.white} strokeWidth={2.5} />
-                <Text style={styles.badgeTextWhite}>
-                  {discountPercent > 0 ? `-${discountPercent}% OFF` : "Sale"}
-                </Text>
-              </View>
+              <Badge
+                label={discountPercent > 0 ? `-${discountPercent}% OFF` : "Sale"}
+                variant="sale"
+                rounded="full"
+                icon={<Tag size={10} color={colors.white} strokeWidth={2.5} />}
+              />
             ) : null}
             {isTrending ? (
-              <View style={[styles.badge, styles.trendingBadge]}>
-                <Flame size={10} color={colors.brandYellow} strokeWidth={2.5} />
-                <Text style={styles.badgeTextWhite}>Trending</Text>
-              </View>
+              <Badge
+                label="Trending"
+                variant="trending"
+                rounded="full"
+                icon={<Flame size={10} color={colors.brandYellow} strokeWidth={2.5} />}
+              />
             ) : null}
             {isNewArrival ? (
-              <View style={[styles.badge, styles.newBadge]}>
-                <Sparkles size={10} color={colors.brandInk} strokeWidth={2.3} />
-                <Text style={styles.badgeTextDark}>New</Text>
-              </View>
+              <Badge
+                label="New"
+                variant="new"
+                rounded="full"
+                icon={<Sparkles size={10} color={colors.brandInk} strokeWidth={2.3} />}
+              />
             ) : null}
           </View>
         ) : null}
 
-        {/* Bottom-Right Expand + Index Pill */}
         <Pressable
           onPress={() => openFullscreen(activeIndex)}
           style={styles.counterBadge}
@@ -271,7 +298,6 @@ export function ProductGallery({
           </Text>
         </Pressable>
 
-        {/* Pagination Dots */}
         {images.length > 1 ? (
           <View style={styles.dotsRow} pointerEvents="none">
             {images.map((_, idx) => (
@@ -284,7 +310,6 @@ export function ProductGallery({
         ) : null}
       </View>
 
-      {/* Inline Thumbnail Rail (Website Parity) */}
       {images.length > 1 ? (
         <ScrollView
           horizontal
@@ -301,18 +326,13 @@ export function ProductGallery({
                 accessibilityRole="button"
                 accessibilityLabel={`Select product angle ${idx + 1}`}
               >
-                <Image
-                  source={{ uri }}
-                  style={styles.thumbImage}
-                  contentFit="cover"
-                />
+                <AppImage uri={uri} style={styles.thumbImage} />
               </Pressable>
             );
           })}
         </ScrollView>
       ) : null}
 
-      {/* Fullscreen Lightbox Modal */}
       <Modal
         visible={fullscreenOpen}
         transparent
@@ -331,13 +351,20 @@ export function ProductGallery({
               <Text style={styles.modalCounter}>
                 {fullscreenIndex + 1} / {images.length}
               </Text>
-              <Text style={styles.modalHint}>· Double-tap to zoom</Text>
+              <Text style={styles.modalHint}>
+                {Platform.OS === "ios"
+                  ? "· Pinch or double-tap"
+                  : "· Double-tap to zoom"}
+              </Text>
             </View>
 
             <View style={styles.modalTopActions}>
               <Pressable
                 hitSlop={10}
-                onPress={() => setIsZoomed((z) => !z)}
+                onPress={() => {
+                  triggerHaptic("selection");
+                  setIsZoomed((z) => !z);
+                }}
                 style={styles.modalActionBtn}
                 accessibilityRole="button"
                 accessibilityLabel={isZoomed ? "Zoom out" : "Zoom in"}
@@ -370,22 +397,21 @@ export function ProductGallery({
               showsHorizontalScrollIndicator={false}
               keyExtractor={(item, idx) => `fs-${idx}-${item}`}
               getItemLayout={(_, index) => ({
-                length: SCREEN_WIDTH,
-                offset: SCREEN_WIDTH * index,
+                length: width,
+                offset: width * index,
                 index,
               })}
               onMomentumScrollEnd={(e) => {
-                const nextIdx = Math.round(
-                  e.nativeEvent.contentOffset.x / SCREEN_WIDTH
-                );
-                setFullscreenIndex(
-                  Math.max(0, Math.min(images.length - 1, nextIdx))
-                );
+                if (width <= 0) return;
+                const nextIdx = Math.round(e.nativeEvent.contentOffset.x / width);
+                setFullscreenIndex(Math.max(0, Math.min(images.length - 1, nextIdx)));
                 setIsZoomed(false);
               }}
               renderItem={({ item }) => (
                 <ZoomableLightboxSlide
                   uri={item}
+                  width={width}
+                  height={height}
                   isZoomed={isZoomed}
                   onToggleZoom={() => setIsZoomed((z) => !z)}
                 />
@@ -417,7 +443,6 @@ export function ProductGallery({
             ) : null}
           </View>
 
-          {/* Lightbox Bottom Thumbnails */}
           <View
             style={[
               styles.modalBottomBar,
@@ -446,11 +471,7 @@ export function ProductGallery({
                         active && styles.lightboxThumbActive,
                       ]}
                     >
-                      <Image
-                        source={{ uri }}
-                        style={styles.thumbImage}
-                        contentFit="cover"
-                      />
+                      <AppImage uri={uri} style={styles.thumbImage} />
                     </Pressable>
                   );
                 })}
@@ -465,25 +486,21 @@ export function ProductGallery({
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.background,
   },
   heroContainer: {
-    width: SCREEN_WIDTH,
-    height: HERO_HEIGHT,
     backgroundColor: colors.imagePlaceholder,
     position: "relative",
-  },
-  slide: {
-    width: SCREEN_WIDTH,
-    height: HERO_HEIGHT,
+    overflow: "hidden",
   },
   heroImage: {
     width: "100%",
     height: "100%",
   },
+  bottomScrim: {
+    top: "76%",
+  },
   emptyHero: {
-    width: SCREEN_WIDTH,
-    height: HERO_HEIGHT,
     backgroundColor: colors.imagePlaceholder,
     alignItems: "center",
     justifyContent: "center",
@@ -499,58 +516,27 @@ const styles = StyleSheet.create({
     gap: 6,
     alignItems: "flex-start",
   },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-    ...shadows.sm,
-  },
-  saleBadge: {
-    backgroundColor: colors.error,
-  },
-  trendingBadge: {
-    backgroundColor: colors.black,
-  },
-  newBadge: {
-    backgroundColor: colors.brandYellow,
-  },
-  badgeTextWhite: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    color: colors.white,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
-  badgeTextDark: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    color: colors.brandInk,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
   counterBadge: {
     position: "absolute",
-    bottom: 16,
+    bottom: 14,
     right: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: colors.overlayScrim,
+    backgroundColor: "rgba(17, 17, 17, 0.62)",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
   },
   counterText: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 11,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 10.5,
     color: colors.white,
+    fontVariant: ["tabular-nums"],
   },
   dotsRow: {
     position: "absolute",
-    bottom: 18,
+    bottom: 16,
     left: 0,
     right: 0,
     flexDirection: "row",
@@ -562,32 +548,30 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.whiteMuted,
+    backgroundColor: "rgba(255, 255, 255, 0.45)",
   },
   dotActive: {
-    width: 18,
-    backgroundColor: colors.brandAmber,
+    width: 20,
+    backgroundColor: colors.brandYellow,
   },
   thumbRail: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
-    backgroundColor: colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    gap: spacing.sm,
   },
   thumbItem: {
-    width: 56,
-    height: 68,
-    borderRadius: radius.md,
+    width: 52,
+    height: 64,
+    borderRadius: radius.lg,
     overflow: "hidden",
-    borderWidth: 1.5,
-    borderColor: colors.border,
     backgroundColor: colors.imagePlaceholder,
+    opacity: 0.72,
+    ...shadows.xs,
   },
   thumbItemActive: {
-    borderColor: colors.primary,
+    opacity: 1,
     borderWidth: 2,
+    borderColor: colors.black,
   },
   thumbImage: {
     width: "100%",
@@ -651,32 +635,21 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   lightboxSlide: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.7,
     justifyContent: "center",
     alignItems: "center",
   },
   lightboxSlideContent: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.7,
     justifyContent: "center",
     alignItems: "center",
   },
   lightboxPressable: {
-    width: SCREEN_WIDTH,
     height: "100%",
     justifyContent: "center",
     alignItems: "center",
   },
   lightboxImageWrap: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.68,
     justifyContent: "center",
     alignItems: "center",
-  },
-  fullscreenImage: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.68,
   },
   lightboxArrow: {
     position: "absolute",
@@ -686,8 +659,6 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: radius.full,
     backgroundColor: "rgba(0,0,0,0.55)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -716,13 +687,12 @@ const styles = StyleSheet.create({
   lightboxThumb: {
     width: 48,
     height: 58,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     overflow: "hidden",
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.22)",
     opacity: 0.65,
   },
   lightboxThumbActive: {
+    borderWidth: 2,
     borderColor: colors.brandYellow,
     opacity: 1,
   },

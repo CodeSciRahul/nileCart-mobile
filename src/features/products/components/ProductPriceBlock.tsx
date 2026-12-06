@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Sparkles, Star } from "lucide-react-native";
-import { colors, radius, typography } from "@/theme";
-import { formatMoney, getDiscountPercent } from "@/utils/format";
+import { Badge } from "@/components/ui/Badge";
+import { PriceDisplay } from "@/components/ui/PriceDisplay";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, radius, shadows, spacing, typography } from "@/theme";
 
 type Props = {
   brand?: string;
@@ -31,58 +33,57 @@ export function ProductPriceBlock({
   reviewCount = 0,
   onPressReviews,
 }: Props) {
-  const discount = getDiscountPercent(price, mrp);
-  const savings =
-    typeof mrp === "number" && typeof price === "number" && mrp > price
-      ? mrp - price
-      : 0;
   const hasRating = ratingAverage > 0 && reviewCount > 0;
 
   return (
-    <View style={styles.container}>
-      {/* Brand, Category Breadcrumb & New Season Pill */}
-      <View style={styles.topRow}>
-        <View style={styles.metaChips}>
-          {brand ? (
-            <View style={styles.brandChip}>
-              <Text style={styles.brandChipText} numberOfLines={1}>
-                {brand}
-              </Text>
-            </View>
-          ) : null}
+    <View style={styles.card}>
+      <View style={styles.metaChips}>
+        {brand ? (
+          <View style={styles.brandChip}>
+            <Text style={styles.brandChipText} numberOfLines={1}>
+              {brand}
+            </Text>
+          </View>
+        ) : null}
 
-          {categoryName ? (
-            <Pressable
-              onPress={() => {
-                if (categorySlug) {
-                  router.push(`/shop/${categorySlug}`);
-                }
-              }}
-              disabled={!categorySlug}
-              style={styles.categoryChip}
-            >
-              <Text style={styles.categoryChipText} numberOfLines={1}>
-                {categoryName}
-              </Text>
-            </Pressable>
-          ) : null}
+        {categoryName ? (
+          <Pressable
+            onPress={() => {
+              if (categorySlug) {
+                triggerHaptic("selection");
+                router.push(`/shop/${categorySlug}`);
+              }
+            }}
+            disabled={!categorySlug}
+            style={({ pressed }) => [
+              styles.categoryChip,
+              pressed && categorySlug && styles.pressed,
+            ]}
+          >
+            <Text style={styles.categoryChipText} numberOfLines={1}>
+              {categoryName}
+            </Text>
+          </Pressable>
+        ) : null}
 
-          {isNewArrival ? (
-            <View style={styles.newSeasonChip}>
-              <Sparkles size={11} color={colors.brandInk} strokeWidth={2.3} />
-              <Text style={styles.newSeasonText}>New Season</Text>
-            </View>
-          ) : null}
-        </View>
+        {isNewArrival ? (
+          <Badge
+            label="New Season"
+            variant="new"
+            rounded="full"
+            icon={<Sparkles size={10} color={colors.brandInk} strokeWidth={2.3} />}
+          />
+        ) : null}
       </View>
 
-      {/* Product Title */}
       <Text style={styles.title}>{title}</Text>
 
-      {/* Rating Pill Row */}
       <Pressable
-        onPress={onPressReviews}
-        style={styles.ratingRow}
+        onPress={() => {
+          triggerHaptic("selection");
+          onPressReviews?.();
+        }}
+        style={({ pressed }) => [styles.ratingRow, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityLabel="Jump to customer reviews"
       >
@@ -105,58 +106,41 @@ export function ProductPriceBlock({
         )}
       </Pressable>
 
-      {/* Price Display Row */}
       <View style={styles.priceSection}>
-        <View style={styles.priceRow}>
-          <Text style={styles.price}>{formatMoney(price, currency)}</Text>
-          {mrp && price && mrp > price ? (
-            <Text style={styles.mrp}>{formatMoney(mrp, currency)}</Text>
-          ) : null}
-          {discount > 0 ? (
-            <View style={styles.discountBadge}>
-              <Text style={styles.discountText}>{discount}% OFF</Text>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.priceSubRow}>
-          <Text style={styles.taxNote}>Inclusive of all taxes</Text>
-          {savings > 0 ? (
-            <View style={styles.savingsPill}>
-              <Text style={styles.savingsText}>
-                You save {formatMoney(savings, currency)}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        <PriceDisplay
+          price={price}
+          mrp={mrp}
+          currency={currency}
+          size="lg"
+          showSavings
+          showTaxNote
+          discountStyle="tag"
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
+  card: {
+    marginHorizontal: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.card,
-  },
-  topRow: {
-    marginBottom: 8,
+    gap: spacing.sm + 2,
+    ...shadows.card,
   },
   metaChips: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   brandChip: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceWarm,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.full,
   },
   brandChipText: {
     fontFamily: typography.fontFamily.bold,
@@ -166,43 +150,29 @@ const styles = StyleSheet.create({
     color: colors.foreground,
   },
   categoryChip: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceWarm,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.full,
   },
   categoryChipText: {
     fontFamily: typography.fontFamily.medium,
     fontSize: 11,
     color: colors.textSecondary,
   },
-  newSeasonChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.brandYellow,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-  },
-  newSeasonText: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10.5,
-    color: colors.brandInk,
+  pressed: {
+    opacity: 0.78,
   },
   title: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: 21,
-    lineHeight: 28,
+    fontSize: 20,
+    lineHeight: 27,
+    letterSpacing: -0.25,
     color: colors.foreground,
-    marginBottom: 10,
   },
   ratingRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 12,
   },
   ratingPill: {
     flexDirection: "row",
@@ -212,19 +182,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.warningBorder,
   },
   ratingPillNew: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceWarm,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   ratingVal: {
     fontFamily: typography.fontFamily.bold,
@@ -248,64 +214,8 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   priceSection: {
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  price: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 25,
-    color: colors.foreground,
-    letterSpacing: -0.4,
-  },
-  mrp: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: 16,
-    color: colors.textSecondary,
-    textDecorationLine: "line-through",
-  },
-  discountBadge: {
-    backgroundColor: colors.destructiveLight,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.destructiveBorder,
-  },
-  discountText: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 11,
-    color: colors.error,
-  },
-  priceSubRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 6,
-  },
-  taxNote: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  savingsPill: {
-    backgroundColor: colors.successLight,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.successBorder,
-  },
-  savingsText: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 11,
-    color: colors.success,
+    paddingTop: spacing.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
   },
 });

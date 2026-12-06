@@ -77,7 +77,10 @@ export function ProductRelated({
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>You May Also Like</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.eyebrow}>CURATED EDIT</Text>
+          <Text style={styles.title}>You May Also Like</Text>
+        </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -100,12 +103,11 @@ export function ProductRelated({
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>You May Also Like</Text>
-          <Text style={styles.subtitle}>
-            Curated silhouettes in a similar edit
-          </Text>
-        </View>
+        <Text style={styles.eyebrow}>CURATED EDIT</Text>
+        <Text style={styles.title}>You May Also Like</Text>
+        <Text style={styles.subtitle}>
+          Curated silhouettes in a similar edit
+        </Text>
       </View>
 
       <FlatList
@@ -126,17 +128,23 @@ export function ProductRelated({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.card,
-    paddingTop: 16,
-    paddingBottom: 22,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xl,
   },
   headerRow: {
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
+  },
+  eyebrow: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    color: colors.brandAmber,
   },
   title: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 16,
+    marginTop: 2,
+    fontFamily: typography.fontFamily.black,
+    fontSize: 18,
     color: colors.foreground,
   },
   subtitle: {
@@ -146,10 +154,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    gap: spacing.sm + 2,
   },
   cardWrap: {
-    width: 164,
+    width: 162,
   },
 });

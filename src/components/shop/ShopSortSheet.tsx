@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Check } from "lucide-react-native";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { triggerHaptic } from "@/utils/haptics";
 import { SORT_OPTIONS } from "@/utils/shopFilters";
-import { colors, radius, spacing, typography } from "@/theme";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 
 type Props = {
   visible: boolean;
@@ -32,6 +34,7 @@ export function ShopSortSheet({ visible, value, onSelect, onClose }: Props) {
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               onPress={() => {
+                triggerHaptic("selection");
                 onSelect(option.value);
                 onClose();
               }}
@@ -48,6 +51,11 @@ export function ShopSortSheet({ visible, value, onSelect, onClose }: Props) {
               </Text>
               {selected ? (
                 <View style={styles.checkWrap}>
+                  <GradientSurface
+                    colors={gradients.yellowCta}
+                    direction="horizontal"
+                    borderRadius={radius.full}
+                  />
                   <Check size={14} color={colors.black} strokeWidth={2.5} />
                 </View>
               ) : null}
@@ -61,25 +69,24 @@ export function ShopSortSheet({ visible, value, onSelect, onClose }: Props) {
 
 const styles = StyleSheet.create({
   list: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.white,
+    paddingVertical: spacing.md + 1,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
   },
   rowSelected: {
-    borderColor: colors.black,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.white,
+    ...shadows.card,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.84,
+    transform: [{ scale: 0.99 }],
   },
   label: {
     fontFamily: typography.fontFamily.medium,
@@ -91,12 +98,13 @@ const styles = StyleSheet.create({
     color: colors.black,
   },
   checkWrap: {
-    width: 24,
-    height: 24,
+    width: 26,
+    height: 26,
     borderRadius: radius.full,
     backgroundColor: colors.brandYellow,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
 });
 

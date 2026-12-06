@@ -11,6 +11,8 @@ import { ProductListFooter } from "@/components/product/ProductListFooter";
 import { ShopSortSheet } from "@/components/shop/ShopSortSheet";
 import { ShopFiltersSheet } from "@/components/shop/ShopFiltersSheet";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { triggerHaptic } from "@/utils/haptics";
 import {
   buildShopQueryParams,
   countActiveFilters,
@@ -19,7 +21,7 @@ import {
   type ShopFilterState,
   toggleFilterValue,
 } from "@/utils/shopFilters";
-import { colors, radius, spacing, typography } from "@/theme";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { Category, CategoryShopResponse, Product } from "@/types/models";
 
 const PAGE_SIZE = 12;
@@ -144,6 +146,11 @@ export function ShopScreen() {
             contentContainerStyle={styles.subcatRow}
           >
             <View style={[styles.subcatChip, styles.subcatChipActive]}>
+              <GradientSurface
+                colors={gradients.primaryCta}
+                direction="horizontal"
+                borderRadius={radius.full}
+              />
               <Text style={[styles.subcatText, styles.subcatTextActive]}>
                 {categoryName.toLowerCase().startsWith("all")
                   ? categoryName
@@ -155,7 +162,10 @@ export function ShopScreen() {
                 key={child._id}
                 accessibilityRole="button"
                 accessibilityLabel={`Browse ${child.name}`}
-                onPress={() => router.push(`/shop/${child.slug}`)}
+                onPress={() => {
+                  triggerHaptic("selection");
+                  router.push(`/shop/${child.slug}`);
+                }}
                 style={({ pressed }) => [
                   styles.subcatChip,
                   pressed && styles.pressed,
@@ -184,15 +194,28 @@ export function ShopScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Sort by ${getSortLabel(filters.sort)}`}
-              onPress={() => setSortSheetOpen(true)}
+              onPress={() => {
+                triggerHaptic("selection");
+                setSortSheetOpen(true);
+              }}
               style={({ pressed }) => [
                 styles.controlBtn,
                 filters.sort !== "-createdAt" && styles.controlBtnActive,
                 pressed && styles.pressed,
               ]}
             >
-              <ArrowUpDown size={13} color={colors.foreground} strokeWidth={2.2} />
-              <Text style={styles.controlBtnText} numberOfLines={1}>
+              <ArrowUpDown
+                size={13}
+                color={filters.sort !== "-createdAt" ? colors.brandYellow : colors.foreground}
+                strokeWidth={2.2}
+              />
+              <Text
+                style={[
+                  styles.controlBtnText,
+                  filters.sort !== "-createdAt" && styles.controlBtnTextActive,
+                ]}
+                numberOfLines={1}
+              >
                 {getSortLabel(filters.sort)}
               </Text>
             </Pressable>
@@ -200,7 +223,10 @@ export function ShopScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open filters"
-              onPress={() => setFiltersSheetOpen(true)}
+              onPress={() => {
+                triggerHaptic("selection");
+                setFiltersSheetOpen(true);
+              }}
               style={({ pressed }) => [
                 styles.controlBtn,
                 activeCount > 0 && styles.controlBtnActive,
@@ -209,10 +235,17 @@ export function ShopScreen() {
             >
               <SlidersHorizontal
                 size={13}
-                color={colors.foreground}
+                color={activeCount > 0 ? colors.brandYellow : colors.foreground}
                 strokeWidth={2.2}
               />
-              <Text style={styles.controlBtnText}>Filters</Text>
+              <Text
+                style={[
+                  styles.controlBtnText,
+                  activeCount > 0 && styles.controlBtnTextActive,
+                ]}
+              >
+                Filters
+              </Text>
               {activeCount > 0 ? (
                 <View style={styles.filterBadge}>
                   <Text style={styles.filterBadgeText}>{activeCount}</Text>
@@ -406,24 +439,23 @@ const styles = StyleSheet.create({
   },
   headerWrap: {
     paddingTop: spacing.xs,
-    paddingBottom: spacing.md,
-    gap: spacing.sm + 2,
+    paddingBottom: spacing.sm + 2,
+    gap: spacing.sm,
   },
   subcatRow: {
     gap: spacing.sm,
     paddingVertical: spacing.xs,
   },
   subcatChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 8,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.white,
+    overflow: "hidden",
+    ...shadows.xs,
   },
   subcatChipActive: {
-    borderColor: colors.brandAmber,
-    backgroundColor: colors.brandYellow,
+    backgroundColor: colors.brandInk,
   },
   subcatText: {
     fontFamily: typography.fontFamily.semibold,
@@ -432,7 +464,7 @@ const styles = StyleSheet.create({
   },
   subcatTextActive: {
     fontFamily: typography.fontFamily.bold,
-    color: colors.black,
+    color: colors.brandYellow,
   },
   controlsBar: {
     flexDirection: "row",
@@ -443,7 +475,7 @@ const styles = StyleSheet.create({
   },
   countText: {
     flex: 1,
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: 12,
     color: colors.brandStone,
   },
@@ -456,17 +488,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.white,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 8,
     maxWidth: 155,
+    ...shadows.xs,
   },
   controlBtnActive: {
-    borderColor: colors.black,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brandInk,
   },
   controlBtnText: {
     fontFamily: typography.fontFamily.semibold,
@@ -474,11 +504,14 @@ const styles = StyleSheet.create({
     color: colors.foreground,
     flexShrink: 1,
   },
+  controlBtnTextActive: {
+    color: colors.white,
+  },
   filterBadge: {
-    minWidth: 17,
-    height: 17,
+    minWidth: 18,
+    height: 18,
     borderRadius: radius.full,
-    backgroundColor: colors.black,
+    backgroundColor: colors.brandYellow,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -486,7 +519,7 @@ const styles = StyleSheet.create({
   filterBadgeText: {
     fontFamily: typography.fontFamily.bold,
     fontSize: 10,
-    color: colors.brandYellow,
+    color: colors.black,
   },
   activeChipsRow: {
     gap: spacing.sm,
@@ -496,12 +529,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceWarm,
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
   activeChipText: {
     fontFamily: typography.fontFamily.semibold,
@@ -509,16 +540,16 @@ const styles = StyleSheet.create({
     color: colors.foreground,
   },
   clearLinkWrap: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
   },
   clearLink: {
     fontFamily: typography.fontFamily.bold,
     fontSize: 12,
     color: colors.brandAmber,
-    textDecorationLine: "underline",
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
   },
 });

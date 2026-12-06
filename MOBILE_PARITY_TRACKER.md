@@ -1,9 +1,10 @@
 # NileCart Mobile Parity Tracker
 
-> **Last Updated:** 2026-12-03 (Chunk 6: Product Listing, Categories, Search, and Filters)  
+> **Last Updated:** 2026-12-06 (Platform-Specific Hero Banners & Homepage Section Images)  
 > **Website Source of Truth:** `/Users/rahulkumar/AlumaProject/nileCart-next-web`  
 > **Mobile Application:** `/Users/rahulkumar/AlumaProject/nileCart-mobile`  
 > **Backend API:** `/Users/rahulkumar/AlumaProject/nileCart-server`
+> **Admin Dashboard:** `/Users/rahulkumar/AlumaProject/nileCart-dashboard`
 
 ---
 
@@ -472,5 +473,21 @@ Status legend (strict): **Passed** | **Failed** | **Blocked** | **Not Tested**
   - **iOS (`iPhone 17` Simulator, iOS 27.0):** Bundled `3,968` iOS modules cleanly over Metro with zero JS crash in `Nilescart` process logs; interactive tap/gesture checks remain blocked in headless CLI by SpringBoard `"Open in 'Nilescart'?"` system confirmation prompt. Hardware micro-vibration haptics will become active automatically if `expo-haptics` is linked in a future native build.
 - **Remaining Improvements (Next Phase Scope):**
   - Screen-level native layout polish for Home editorial promo sections, Cart/Checkout sticky step cards, Order tracking timeline visuals, Account menu grouping, and Help/Collections screens using the new foundation tokens & components.
+
+---
+
+## 12. Platform-Specific Hero Banners and Homepage Section Images (Completed 2026-12-06)
+
+- **Existing Audit Findings:**
+  - `nileCart-server` (`Banner.js`, `Campaign.js`, `banner.service.js`, `campaign.service.js`, `storedImageHelpers.js`) and `nileCart-dashboard` (`BannerForm.jsx`, `bannerUtils.js`) already implemented `mobileImage` for hero/promotional `Banner` and `Campaign` records, while `HomeSection.js` (both section-level and `items[]` cards), `home.service.js`, `formatHomeSectionForDashboard`, `formatHomeSectionForPublic`, and `HomeSectionForm.jsx` lacked `mobileImage` support.
+  - Found and fixed: (1) `buildBannerPayload` in `nileCart-dashboard/src/lib/bannerUtils.js` serialized cleared `mobileImage` as `undefined`, silently dropping removal on `PUT /admin/banners/:id`; (2) `HomeSectionForm.jsx` passed `UPLOAD_FOLDERS.marketing` (missing from `uploads.js`, defaulting to `"products"`); (3) `ImageUpload.jsx` immediately deleted S3 keys on click without checking shared references; (4) `nileCart-mobile` home components (`HeroCarousel`, `SpecialOffersGrid`, `TrendingCardsGrid`, `EditorialCampaignBanner`, `PopupCampaignModal`) lacked `onError` fallback from failed `mobileImage` to `image` and placeholder; (5) `GradientSurface.tsx` passed `rgba(...)` directly to SVG `<Stop stopOpacity={1}>`, rendering solid black scrims over hero/trending cards on Android & iOS.
+- **Backend & Dashboard Updates:**
+  - Extended `HomeSection` (`homeSectionSchema` and `homeSectionItemSchema`), `storedImageHelpers.js`, `home.service.js`, `banner.service.js`, and `uploadHelpers.js` (`marketing/` prefix) with optional, backward-compatible `mobileImage` fields and clean independent create/update/clear semantics.
+  - Added `PlatformImagePair.jsx` and upgraded `ImageUpload.jsx`, `uploads.js` (`MARKETING` folder + 10 MB limit), `uploadService.js`, `BannerForm.jsx`, `BannerCatalog.jsx`, `HomeSectionForm.jsx`, and `HomeSectionsList.jsx` with side-by-side `Website Image` / `Mobile App Image` (`Website Hero Banner Image` / `Mobile App Hero Banner Image`), responsive stacking, independent preview/replace/remove, deferred S3 deletion with shared-key protection, progress bar, error dismissal, and aspect-ratio guidance.
+- **Mobile Image Resolution & Verification:**
+  - Added `getResponsiveImageCandidates` & `hasDistinctMobileImage` in [format.ts](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/utils/format.ts) and [ResponsiveBannerImage.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/home/ResponsiveBannerImage.tsx) (`expo-image` SDK 57 `cachePolicy="memory-disk"`, `recyclingKey` keyed to active URI, automatic `onError` cascade `mobileImage -> image -> placeholder`).
+  - Updated [HeroCarousel.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/home/HeroCarousel.tsx) (16:9 landscape fallback framing when no distinct mobile image exists), [SpecialOffersGrid.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/home/SpecialOffersGrid.tsx), [TrendingCardsGrid.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/home/TrendingCardsGrid.tsx), [EditorialCampaignBanner.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/home/EditorialCampaignBanner.tsx), [PopupCampaignModal.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/home/PopupCampaignModal.tsx), [HomeScreen.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/features/home/HomeScreen.tsx) (30s `staleTime` + fallback banner refetch), and [GradientSurface.tsx](file:///Users/rahulkumar/AlumaProject/nileCart-mobile/src/components/ui/GradientSurface.tsx) (`rgba()` opacity stop parsing).
+  - **Verification:** Backend `platformImages.test.js` (`4/4` passing with mocked Mongoose repository methods), Dashboard `vite build` (`1981` modules, `0` errors), Website `next-web` `eslint` (`0` errors), Mobile `tsc --noEmit` (`0` errors), `expo export --platform ios` (`3808` modules, `6.9MB`) & `--platform android` (`3891` modules, `7.2MB`), live Android (`emulator-5554`, `4055` Metro modules, zero `ReactNativeJS:E`/`AndroidRuntime:E` logs, visual QA of Hero, Special Offers, Best Sellers, Clearance, Brand Statement) and live iOS (`iPhone 17` iOS 27.0 Simulator, `3900` Metro modules, visual QA of Hero & Category strip).
+
 
 

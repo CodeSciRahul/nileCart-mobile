@@ -42,8 +42,8 @@ export function ProductGrid({
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const numColumns = width >= 720 ? 3 : 2;
-  const horizontalPad = spacing.lg * 2;
-  const gap = spacing.md;
+  const horizontalPad = spacing.md * 2;
+  const gap = spacing.sm + 2;
   const cardWidth = Math.floor(
     (width - horizontalPad - gap * (numColumns - 1)) / numColumns
   );
@@ -139,22 +139,22 @@ export function ProductGrid({
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingBottom: spacing["5xl"],
   },
   cell: {
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm + 2,
   },
   row: {
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm + 2,
     flexDirection: "row",
   },
   skeletonGrid: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    gap: spacing.sm + 2,
   },
   errorWrap: {
     flex: 1,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
   },
 });

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AlertCircle, Check, Minus, Plus, Ruler } from "lucide-react-native";
-import { colors, radius, typography } from "@/theme";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { ProductVariant } from "@/types/models";
 import { getStockState, isColorLight } from "@/utils/product";
 import { SizeGuideModal } from "./SizeGuideModal";
@@ -52,8 +54,7 @@ export function ProductVariantsSelector({
   }
 
   return (
-    <View style={styles.container}>
-      {/* Color Swatch Row */}
+    <View style={styles.card}>
       {hasColorSection ? (
         <View style={styles.section}>
           <View style={styles.labelRow}>
@@ -65,7 +66,7 @@ export function ProductVariantsSelector({
             </Text>
             {colorGroups.length > 1 ? (
               <Text style={styles.optionCount}>
-                {colorGroups.length} options
+                {colorGroups.length} shades
               </Text>
             ) : null}
           </View>
@@ -82,7 +83,10 @@ export function ProductVariantsSelector({
               return (
                 <Pressable
                   key={group.key}
-                  onPress={() => onSelectColor(group.key)}
+                  onPress={() => {
+                    triggerHaptic("selection");
+                    onSelectColor(group.key);
+                  }}
                   style={[
                     styles.swatchOuter,
                     selected && styles.swatchOuterActive,
@@ -113,20 +117,22 @@ export function ProductVariantsSelector({
         </View>
       ) : null}
 
-      {/* Size Chips Row */}
       {hasSizeSection ? (
         <View style={styles.section}>
           <View style={styles.labelRow}>
             <Text style={styles.label}>
-              Select Size
+              Size
               {activeVariant?.size ? (
                 <Text style={styles.labelValue}>: {activeVariant.size}</Text>
               ) : null}
             </Text>
             <Pressable
               hitSlop={8}
-              onPress={() => setSizeGuideVisible(true)}
-              style={styles.sizeGuideBtn}
+              onPress={() => {
+                triggerHaptic("selection");
+                setSizeGuideVisible(true);
+              }}
+              style={({ pressed }) => [styles.sizeGuideBtn, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="Open size guide"
             >
@@ -146,15 +152,26 @@ export function ProductVariantsSelector({
               return (
                 <Pressable
                   key={variant.sku}
-                  onPress={() => onSelectSku(variant.sku)}
-                  style={[
+                  onPress={() => {
+                    triggerHaptic("selection");
+                    onSelectSku(variant.sku);
+                  }}
+                  style={({ pressed }) => [
                     styles.sizeChip,
                     isSelected && styles.sizeChipSelected,
                     outOfStock && styles.sizeChipOos,
+                    pressed && styles.pressed,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Size ${variant.size || "One Size"}${outOfStock ? ", out of stock" : ""}`}
                 >
+                  {isSelected && !outOfStock ? (
+                    <GradientSurface
+                      colors={gradients.primaryCta}
+                      direction="horizontal"
+                      borderRadius={radius.lg}
+                    />
+                  ) : null}
                   <Text
                     style={[
                       styles.sizeText,
@@ -181,7 +198,6 @@ export function ProductVariantsSelector({
         </View>
       ) : null}
 
-      {/* Quantity Stepper Row (Website Parity) */}
       <View style={styles.quantitySection}>
         <Text style={styles.label}>Quantity</Text>
         <View style={styles.quantityRight}>
@@ -199,7 +215,10 @@ export function ProductVariantsSelector({
             ]}
           >
             <Pressable
-              onPress={() => onChangeQuantity(Math.max(1, quantity - 1))}
+              onPress={() => {
+                triggerHaptic("selection");
+                onChangeQuantity(Math.max(1, quantity - 1));
+              }}
               disabled={stockInfo.key === "oos" || quantity <= 1}
               hitSlop={6}
               style={styles.stepBtn}
@@ -217,9 +236,10 @@ export function ProductVariantsSelector({
             </Pressable>
             <Text style={styles.qtyValue}>{quantity}</Text>
             <Pressable
-              onPress={() =>
-                onChangeQuantity(Math.min(maxQuantity, quantity + 1))
-              }
+              onPress={() => {
+                triggerHaptic("selection");
+                onChangeQuantity(Math.min(maxQuantity, quantity + 1));
+              }}
               disabled={stockInfo.key === "oos" || quantity >= maxQuantity}
               hitSlop={6}
               style={styles.stepBtn}
@@ -239,7 +259,6 @@ export function ProductVariantsSelector({
         </View>
       </View>
 
-      {/* Low Stock or Out-of-Stock Urgency Feedback */}
       {stockInfo.key === "low" && stockInfo.urgency ? (
         <View style={styles.urgencyRow}>
           <View style={styles.urgencyDot} />
@@ -265,12 +284,13 @@ export function ProductVariantsSelector({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
+  card: {
+    marginHorizontal: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.card,
     gap: 16,
+    ...shadows.card,
   },
   section: {
     gap: 10,
@@ -286,12 +306,12 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   labelValue: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     color: colors.foreground,
   },
   optionCount: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: 12,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 11.5,
     color: colors.textSecondary,
   },
   swatchesRow: {
@@ -300,11 +320,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   swatchOuter: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     padding: 3,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
@@ -313,7 +333,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   swatchOuterOos: {
-    opacity: 0.45,
+    opacity: 0.42,
   },
   swatchFill: {
     width: "100%",
@@ -321,6 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
+    ...shadows.xs,
   },
   swatchLightBorder: {
     borderWidth: 1,
@@ -330,14 +351,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingVertical: 3,
-    paddingHorizontal: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceWarm,
   },
   sizeGuideText: {
     fontFamily: typography.fontFamily.semibold,
-    fontSize: 12,
+    fontSize: 11.5,
     color: colors.foreground,
-    textDecorationLine: "underline",
   },
   sizesRow: {
     flexDirection: "row",
@@ -348,21 +370,19 @@ const styles = StyleSheet.create({
     minWidth: 58,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceWarm,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
   sizeChipSelected: {
-    borderColor: colors.primary,
     backgroundColor: colors.primary,
+    ...shadows.xs,
   },
   sizeChipOos: {
-    borderColor: colors.border,
     backgroundColor: colors.surface,
-    opacity: 0.52,
+    opacity: 0.48,
   },
   sizeText: {
     fontFamily: typography.fontFamily.semibold,
@@ -371,6 +391,7 @@ const styles = StyleSheet.create({
   },
   sizeTextSelected: {
     color: colors.primaryForeground,
+    fontFamily: typography.fontFamily.bold,
   },
   sizeTextOos: {
     textDecorationLine: "line-through",
@@ -390,11 +411,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 7,
     backgroundColor: colors.warningLight,
-    borderWidth: 1,
-    borderColor: colors.warningBorder,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   urgencyDot: {
     width: 7,
@@ -412,9 +431,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     backgroundColor: colors.destructiveLight,
-    borderWidth: 1,
-    borderColor: colors.destructiveBorder,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
@@ -429,7 +446,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 4,
+    paddingTop: 2,
   },
   quantityRight: {
     flexDirection: "row",
@@ -437,18 +454,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   maxQtyHint: {
-    fontFamily: typography.fontFamily.medium,
+    fontFamily: typography.fontFamily.semibold,
     fontSize: 11.5,
     color: colors.success,
   },
   stepperBox: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-    height: 36,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
+    height: 38,
+    paddingHorizontal: 2,
   },
   stepperDisabled: {
     opacity: 0.48,
@@ -465,5 +481,10 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.bold,
     fontSize: 14,
     color: colors.foreground,
+    fontVariant: ["tabular-nums"],
+  },
+  pressed: {
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
   },
 });

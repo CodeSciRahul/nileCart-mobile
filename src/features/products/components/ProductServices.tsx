@@ -8,7 +8,9 @@ import {
   ShieldCheck,
   Truck,
 } from "lucide-react-native";
-import { colors, radius, typography } from "@/theme";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import { getEstimatedDelivery } from "@/utils/product";
 
 export function ProductServices() {
@@ -19,15 +21,18 @@ export function ProductServices() {
   const handleCheckPin = () => {
     const clean = pincode.trim();
     if (clean.length < 4) {
+      triggerHaptic("warning");
       setPinError("Enter a valid postal or delivery pincode");
       setCheckedPin(null);
       return;
     }
+    triggerHaptic("light");
     setPinError("");
     setCheckedPin(clean);
   };
 
   const handleChangePin = () => {
+    triggerHaptic("selection");
     setCheckedPin(null);
     setPinError("");
   };
@@ -35,8 +40,7 @@ export function ProductServices() {
   const estimate = checkedPin ? getEstimatedDelivery(checkedPin) : null;
 
   return (
-    <View style={styles.container}>
-      {/* Delivery Pincode Estimator */}
+    <View style={styles.card}>
       <Text style={styles.sectionTitle}>Delivery & Services</Text>
 
       <View style={styles.pincodeCard}>
@@ -60,14 +64,14 @@ export function ProductServices() {
             <Pressable
               onPress={handleChangePin}
               hitSlop={8}
-              style={styles.changePinBtn}
+              style={({ pressed }) => [styles.changePinBtn, pressed && styles.pressed]}
             >
               <Text style={styles.changePinText}>Change</Text>
             </Pressable>
           </View>
         ) : (
           <View style={styles.inputWrap}>
-            <MapPin size={16} color={colors.textSecondary} />
+            <MapPin size={16} color={colors.brandAmber} />
             <TextInput
               value={pincode}
               onChangeText={(text) => {
@@ -85,8 +89,13 @@ export function ProductServices() {
             <Pressable
               onPress={handleCheckPin}
               hitSlop={8}
-              style={styles.checkBtn}
+              style={({ pressed }) => [styles.checkBtn, pressed && styles.pressed]}
             >
+              <GradientSurface
+                colors={gradients.primaryCta}
+                direction="horizontal"
+                borderRadius={radius.full}
+              />
               <Text style={styles.checkBtnText}>Check</Text>
             </Pressable>
           </View>
@@ -95,28 +104,35 @@ export function ProductServices() {
 
       {pinError ? <Text style={styles.errorText}>{pinError}</Text> : null}
 
-      {/* Website 4-Tile Micro Trust Badges */}
       <View style={styles.trustGrid}>
         <View style={styles.trustTile}>
-          <Truck size={18} color={colors.foreground} strokeWidth={1.8} />
+          <View style={styles.trustIcon}>
+            <Truck size={15} color={colors.brandInk} strokeWidth={1.9} />
+          </View>
           <Text style={styles.trustLabel}>Fast Dispatch</Text>
           <Text style={styles.trustSub}>Ships within 24 hrs</Text>
         </View>
 
         <View style={styles.trustTile}>
-          <RotateCcw size={18} color={colors.foreground} strokeWidth={1.8} />
+          <View style={styles.trustIcon}>
+            <RotateCcw size={15} color={colors.brandInk} strokeWidth={1.9} />
+          </View>
           <Text style={styles.trustLabel}>7-Day Return</Text>
           <Text style={styles.trustSub}>Easy exchanges</Text>
         </View>
 
         <View style={styles.trustTile}>
-          <ShieldCheck size={18} color={colors.foreground} strokeWidth={1.8} />
+          <View style={styles.trustIcon}>
+            <ShieldCheck size={15} color={colors.brandInk} strokeWidth={1.9} />
+          </View>
           <Text style={styles.trustLabel}>100% Genuine</Text>
           <Text style={styles.trustSub}>Verified quality</Text>
         </View>
 
         <View style={styles.trustTile}>
-          <Lock size={18} color={colors.foreground} strokeWidth={1.8} />
+          <View style={styles.trustIcon}>
+            <Lock size={15} color={colors.brandInk} strokeWidth={1.9} />
+          </View>
           <Text style={styles.trustLabel}>Secure Pack</Text>
           <Text style={styles.trustSub}>Protected checkout</Text>
         </View>
@@ -126,10 +142,12 @@ export function ProductServices() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  card: {
+    marginHorizontal: spacing.md,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.card,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    padding: spacing.lg,
+    ...shadows.card,
   },
   sectionTitle: {
     fontFamily: typography.fontFamily.bold,
@@ -138,12 +156,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   pincodeCard: {
-    backgroundColor: colors.background,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
     marginBottom: 6,
   },
   inputWrap: {
@@ -156,23 +172,25 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.regular,
     fontSize: 13,
     color: colors.foreground,
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
   checkBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.full,
     backgroundColor: colors.primary,
+    overflow: "hidden",
   },
   checkBtnText: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: 12,
+    fontSize: 11.5,
     color: colors.primaryForeground,
   },
   checkedRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    paddingVertical: 4,
   },
   pinMatchedRow: {
     flexDirection: "row",
@@ -200,12 +218,11 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   changePinBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.full,
     backgroundColor: colors.card,
+    ...shadows.xs,
   },
   changePinText: {
     fontFamily: typography.fontFamily.semibold,
@@ -226,25 +243,36 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   trustTile: {
-    width: "48.8%",
-    backgroundColor: colors.background,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    flexBasis: "47%",
+    flexGrow: 1,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.xl,
     paddingVertical: 11,
     paddingHorizontal: 12,
     alignItems: "flex-start",
     gap: 3,
   },
+  trustIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    backgroundColor: colors.amberMuted,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
   trustLabel: {
     fontFamily: typography.fontFamily.semibold,
     fontSize: 12.5,
     color: colors.foreground,
-    marginTop: 2,
   },
   trustSub: {
     fontFamily: typography.fontFamily.regular,
     fontSize: 11,
     color: colors.textSecondary,
+  },
+  pressed: {
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
   },
 });

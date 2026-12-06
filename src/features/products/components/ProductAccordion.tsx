@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import { router } from "expo-router";
 import {
   ChevronDown,
@@ -9,7 +10,8 @@ import {
   Store,
   Truck,
 } from "lucide-react-native";
-import { colors, radius, typography } from "@/theme";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, radius, shadows, spacing, typography } from "@/theme";
 import type { Product, ProductVariant } from "@/types/models";
 import { getBrandName } from "@/utils/product";
 
@@ -37,6 +39,7 @@ export function ProductAccordion({
   const [openKey, setOpenKey] = useState<SectionKey | null>("desc");
 
   const toggle = (key: SectionKey) => {
+    triggerHaptic("selection");
     setOpenKey((prev) => (prev === key ? null : key));
   };
 
@@ -66,8 +69,10 @@ export function ProductAccordion({
   const tags = (product.tags || []).filter(Boolean);
 
   return (
-    <View style={styles.container}>
-      {/* Section 1: Product Description & Story */}
+    <Animated.View
+      layout={LinearTransition.springify().damping(24).stiffness(180)}
+      style={styles.card}
+    >
       <View style={styles.accordionItem}>
         <Pressable
           onPress={() => toggle("desc")}
@@ -95,13 +100,14 @@ export function ProductAccordion({
                 {tags.map((tag) => (
                   <Pressable
                     key={tag}
-                    onPress={() =>
+                    onPress={() => {
+                      triggerHaptic("selection");
                       router.push({
                         pathname: "/search",
                         params: { q: tag },
-                      })
-                    }
-                    style={styles.tagChip}
+                      });
+                    }}
+                    style={({ pressed }) => [styles.tagChip, pressed && styles.pressed]}
                   >
                     <Text style={styles.tagText}>#{tag}</Text>
                   </Pressable>
@@ -111,17 +117,17 @@ export function ProductAccordion({
 
             {product.seller?.storeName ? (
               <Pressable
-                onPress={
-                  onPressSeller ||
-                  (() => {
-                    if (product.seller?.storeSlug) {
-                      router.push(
-                        `/store/${encodeURIComponent(product.seller.storeSlug)}` as never
-                      );
-                    }
-                  })
-                }
-                style={styles.sellerLinkRow}
+                onPress={() => {
+                  triggerHaptic("selection");
+                  if (onPressSeller) {
+                    onPressSeller();
+                  } else if (product.seller?.storeSlug) {
+                    router.push(
+                      `/store/${encodeURIComponent(product.seller.storeSlug)}` as never
+                    );
+                  }
+                }}
+                style={({ pressed }) => [styles.sellerLinkRow, pressed && styles.pressed]}
               >
                 <Store size={13} color={colors.foreground} />
                 <Text style={styles.sellerLinkText}>
@@ -139,7 +145,6 @@ export function ProductAccordion({
         ) : null}
       </View>
 
-      {/* Section 2: Specifications & Attributes */}
       <View style={styles.accordionItem}>
         <Pressable
           onPress={() => toggle("specs")}
@@ -160,17 +165,13 @@ export function ProductAccordion({
 
         {openKey === "specs" ? (
           <View style={styles.body}>
-            <View style={styles.specTable}>
-              {specs.map((item, idx) => (
-                <View
-                  key={item.label}
-                  style={[
-                    styles.specRow,
-                    idx === specs.length - 1 && { borderBottomWidth: 0 },
-                  ]}
-                >
+            <View style={styles.specGrid}>
+              {specs.map((item) => (
+                <View key={item.label} style={styles.specPill}>
                   <Text style={styles.specLabel}>{item.label}</Text>
-                  <Text style={styles.specVal}>{item.value}</Text>
+                  <Text style={styles.specVal} numberOfLines={1}>
+                    {item.value}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -178,7 +179,6 @@ export function ProductAccordion({
         ) : null}
       </View>
 
-      {/* Section 3: Shipping & Easy Returns */}
       <View style={[styles.accordionItem, { borderBottomWidth: 0 }]}>
         <Pressable
           onPress={() => toggle("returns")}
@@ -205,24 +205,28 @@ export function ProductAccordion({
           </View>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  card: {
+    marginHorizontal: spacing.md,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.card,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    ...shadows.card,
   },
   accordionItem: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSoft,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 15,
+    paddingVertical: 14,
   },
   headerLeft: {
     flexDirection: "row",
@@ -230,18 +234,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: 14.5,
     color: colors.foreground,
   },
   body: {
-    paddingBottom: 16,
+    paddingBottom: 15,
     gap: 10,
   },
   paragraph: {
     fontFamily: typography.fontFamily.regular,
     fontSize: 13.5,
-    lineHeight: 21,
+    lineHeight: 20,
     color: colors.textSecondary,
   },
   tagsWrap: {
@@ -250,12 +254,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tagChip: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceWarm,
     borderRadius: radius.full,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   tagText: {
     fontFamily: typography.fontFamily.medium,
@@ -266,12 +268,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
   sellerLinkText: {
     fontFamily: typography.fontFamily.regular,
@@ -282,30 +282,33 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.semibold,
     color: colors.foreground,
   },
-  specTable: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: "hidden",
-  },
-  specRow: {
+  specGrid: {
     flexDirection: "row",
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  specPill: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.lg,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    gap: 2,
   },
   specLabel: {
-    width: "40%",
     fontFamily: typography.fontFamily.medium,
-    fontSize: 12.5,
+    fontSize: 10.5,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
     color: colors.textSecondary,
   },
   specVal: {
-    flex: 1,
-    fontFamily: typography.fontFamily.semibold,
+    fontFamily: typography.fontFamily.bold,
     fontSize: 12.5,
     color: colors.foreground,
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

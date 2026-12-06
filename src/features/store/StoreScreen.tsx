@@ -11,11 +11,14 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MapPin, ShieldCheck, Star, Store } from "lucide-react-native";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { ProductCardSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { queryKeys } from "@/constants/queryKeys";
 import { getPaymentConfig } from "@/services/checkoutService";
 import { getProducts } from "@/services/productService";
 import { getSellerBySlugOrId } from "@/services/sellerService";
-import { colors, radius, shadows, spacing, typography } from "@/theme";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { Product } from "@/types/models";
 import { getImageUrl } from "@/utils/format";
 
@@ -79,9 +82,17 @@ export function StoreScreen({ slug }: Props) {
 
   if (sellerQuery.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.brandAmber} />
-        <Text style={styles.loadingText}>Loading storefront...</Text>
+      <View style={styles.skeletonScreen}>
+        <Skeleton height={140} borderRadius={radius.xl} />
+        <Skeleton height={116} borderRadius={radius["2xl"]} style={styles.skeletonProfile} />
+        <View style={styles.skeletonGrid}>
+          <View style={styles.skeletonCell}>
+            <ProductCardSkeleton />
+          </View>
+          <View style={styles.skeletonCell}>
+            <ProductCardSkeleton />
+          </View>
+        </View>
       </View>
     );
   }
@@ -129,7 +140,8 @@ export function StoreScreen({ slug }: Props) {
           />
         ) : (
           <View style={styles.bannerFallback}>
-            <Store size={32} color="rgba(255,255,255,0.28)" />
+            <GradientSurface colors={gradients.obsidianPromo} direction="diagonal" />
+            <Store size={32} color="rgba(255,255,255,0.32)" />
           </View>
         )}
       </View>
@@ -202,7 +214,10 @@ export function StoreScreen({ slug }: Props) {
   const footerComponent = productsQuery.hasNextPage ? (
     <View style={styles.loadMoreWrap}>
       <Pressable
-        onPress={() => productsQuery.fetchNextPage()}
+        onPress={() => {
+          triggerHaptic("selection");
+          productsQuery.fetchNextPage();
+        }}
         disabled={productsQuery.isFetchingNextPage}
         style={styles.loadMoreBtn}
       >
@@ -251,18 +266,30 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  skeletonScreen: {
+    flex: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    gap: spacing.md,
+  },
+  skeletonProfile: {
+    marginTop: -28,
+    marginHorizontal: spacing.xs,
+  },
+  skeletonGrid: {
+    flexDirection: "row",
+    gap: spacing.sm + 2,
+  },
+  skeletonCell: {
+    flex: 1,
+  },
   center: {
     flex: 1,
     backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.xl,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontFamily: typography.fontFamily.medium,
-    fontSize: 13.5,
-    color: colors.textSecondary,
   },
   headerContainer: {
     marginBottom: spacing.md,
@@ -271,7 +298,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 140,
     backgroundColor: colors.black,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     overflow: "hidden",
   },
   bannerImage: {
@@ -289,12 +316,10 @@ const styles = StyleSheet.create({
     marginTop: -24,
     marginHorizontal: spacing.xs,
     backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius["2xl"],
     padding: spacing.lg,
     gap: 12,
-    ...shadows.sm,
+    ...shadows.card,
   },
   profileTopRow: {
     flexDirection: "row",
@@ -304,13 +329,12 @@ const styles = StyleSheet.create({
   logoAvatar: {
     width: 60,
     height: 60,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+    ...shadows.xs,
   },
   logoImg: {
     width: "100%",
@@ -341,11 +365,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     backgroundColor: colors.successLight,
-    borderWidth: 1,
-    borderColor: colors.successBorder,
     borderRadius: radius.full,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
   },
   verifiedText: {
     fontFamily: typography.fontFamily.semibold,
@@ -390,8 +412,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
   },
   catalogCountTitle: {
     fontFamily: typography.fontFamily.bold,
@@ -408,12 +430,11 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   loadMoreBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: radius.full,
+    backgroundColor: colors.white,
+    ...shadows.xs,
   },
   loadMoreText: {
     fontFamily: typography.fontFamily.semibold,

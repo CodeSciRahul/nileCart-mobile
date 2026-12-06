@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { ArrowRight, MapPin, ShieldCheck, Star, Store } from "lucide-react-native";
-import { colors, radius, shadows, typography } from "@/theme";
+import { AppImage } from "@/components/ui/AppImage";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { SellerSummary } from "@/types/models";
 import { getImageUrl } from "@/utils/format";
 
@@ -30,105 +32,103 @@ export function ProductStoreSection({ seller }: Props) {
 
   const handleOpenStore = () => {
     if (!storeSlug) return;
+    triggerHaptic("selection");
     router.push(`/store/${encodeURIComponent(storeSlug)}` as never);
   };
 
   return (
-    <View style={styles.wrapper}>
-      <Pressable
-        onPress={handleOpenStore}
-        style={styles.card}
-        accessibilityRole="button"
-        accessibilityLabel={`Visit ${seller.storeName} store`}
-      >
-        <View style={styles.headerRow}>
-          <Text style={styles.kicker}>Sold By</Text>
-          {isVerified ? (
-            <View style={styles.verifiedPill}>
-              <ShieldCheck size={12} color={colors.success} />
-              <Text style={styles.verifiedText}>Verified Seller</Text>
+    <Pressable
+      onPress={handleOpenStore}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`Visit ${seller.storeName} store`}
+    >
+      <View style={styles.headerRow}>
+        <Text style={styles.kicker}>Sold By</Text>
+        {isVerified ? (
+          <View style={styles.verifiedPill}>
+            <ShieldCheck size={12} color={colors.success} />
+            <Text style={styles.verifiedText}>Verified Seller</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.mainRow}>
+        <View style={styles.logoBox}>
+          {logoUrl ? (
+            <AppImage uri={logoUrl} style={styles.logoImg} />
+          ) : (
+            <View style={styles.monogramWrap}>
+              {monogram ? (
+                <Text style={styles.monogramText}>{monogram}</Text>
+              ) : (
+                <Store size={20} color={colors.foreground} />
+              )}
             </View>
-          ) : null}
+          )}
         </View>
 
-        <View style={styles.mainRow}>
-          <View style={styles.logoBox}>
-            {logoUrl ? (
-              <Image
-                source={{ uri: logoUrl }}
-                style={styles.logoImg}
-                contentFit="cover"
+        <View style={styles.infoCol}>
+          <Text style={styles.storeName} numberOfLines={1}>
+            {seller.storeName}
+          </Text>
+
+          <View style={styles.metaRow}>
+            <View style={styles.ratingInline}>
+              <Star
+                size={12}
+                color={colors.brandAmber}
+                fill={colors.brandAmber}
               />
-            ) : (
-              <View style={styles.monogramWrap}>
-                {monogram ? (
-                  <Text style={styles.monogramText}>{monogram}</Text>
-                ) : (
-                  <Store size={20} color={colors.foreground} />
-                )}
-              </View>
-            )}
-          </View>
+              <Text style={styles.ratingText}>
+                {ratingAvg > 0 ? ratingAvg.toFixed(1) : "New"}
+                {ratingCount > 0 ? ` (${ratingCount})` : ""}
+              </Text>
+            </View>
 
-          <View style={styles.infoCol}>
-            <Text style={styles.storeName} numberOfLines={1}>
-              {seller.storeName}
-            </Text>
-
-            <View style={styles.metaRow}>
-              <View style={styles.ratingInline}>
-                <Star
-                  size={12}
-                  color={colors.brandAmber}
-                  fill={colors.brandAmber}
-                />
-                <Text style={styles.ratingText}>
-                  {ratingAvg > 0 ? ratingAvg.toFixed(1) : "New"}
-                  {ratingCount > 0 ? ` (${ratingCount})` : ""}
+            {locationParts ? (
+              <View style={styles.locationInline}>
+                <MapPin size={12} color={colors.textSecondary} />
+                <Text style={styles.locationText} numberOfLines={1}>
+                  {locationParts}
                 </Text>
               </View>
-
-              {locationParts ? (
-                <View style={styles.locationInline}>
-                  <MapPin size={12} color={colors.textSecondary} />
-                  <Text style={styles.locationText} numberOfLines={1}>
-                    {locationParts}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            {seller.description ? (
-              <Text style={styles.description} numberOfLines={2}>
-                {seller.description}
-              </Text>
             ) : null}
           </View>
-        </View>
 
-        <View style={styles.ctaRow}>
-          <Text style={styles.ctaText}>Visit Storefront</Text>
-          <ArrowRight size={15} color={colors.primaryForeground} />
+          {seller.description ? (
+            <Text style={styles.description} numberOfLines={2}>
+              {seller.description}
+            </Text>
+          ) : null}
         </View>
-      </Pressable>
-    </View>
+      </View>
+
+      <View style={styles.ctaRow}>
+        <GradientSurface
+          colors={gradients.primaryCta}
+          direction="horizontal"
+          borderRadius={radius.xl}
+        />
+        <Text style={styles.ctaText}>Visit Storefront</Text>
+        <ArrowRight size={15} color={colors.brandYellow} />
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    backgroundColor: colors.card,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
   card: {
-    backgroundColor: colors.background,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
+    marginHorizontal: spacing.md,
+    backgroundColor: colors.card,
+    borderRadius: radius["2xl"],
+    padding: spacing.lg,
     gap: 12,
-    ...shadows.xs,
+    ...shadows.card,
+  },
+  pressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.99 }],
   },
   headerRow: {
     flexDirection: "row",
@@ -137,9 +137,9 @@ const styles = StyleSheet.create({
   },
   kicker: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: 11,
+    fontSize: 10.5,
     textTransform: "uppercase",
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
     color: colors.textSecondary,
   },
   verifiedPill: {
@@ -147,8 +147,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     backgroundColor: colors.successLight,
-    borderWidth: 1,
-    borderColor: colors.successBorder,
     borderRadius: radius.full,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -166,11 +164,10 @@ const styles = StyleSheet.create({
   logoBox: {
     width: 54,
     height: 54,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     overflow: "hidden",
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceWarm,
+    ...shadows.xs,
   },
   logoImg: {
     width: "100%",
@@ -181,7 +178,7 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceWarm,
   },
   monogramText: {
     fontFamily: typography.fontFamily.bold,
@@ -232,17 +229,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   ctaRow: {
-    height: 40,
-    borderRadius: radius.md,
+    height: 42,
+    borderRadius: radius.xl,
     backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
+    overflow: "hidden",
   },
   ctaText: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: 13,
-    color: colors.primaryForeground,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 12.5,
+    color: colors.white,
+    letterSpacing: 0.3,
   },
 });

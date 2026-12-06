@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Heart } from "lucide-react-native";
@@ -9,7 +9,7 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
-import { colors, spacing, typography } from "@/theme";
+import { colors, radius, spacing, typography } from "@/theme";
 import type { Product } from "@/types/models";
 
 function WishlistContent() {
@@ -21,16 +21,7 @@ function WishlistContent() {
   });
   const currency = paymentConfigQuery.data?.currency || "UGX";
 
-  if (wishlistQuery.isLoading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.brandAmber} />
-        <Text style={styles.loadingText}>Loading saved items...</Text>
-      </View>
-    );
-  }
-
-  if (wishlistQuery.isError) {
+  if (wishlistQuery.isError && !wishlistQuery.data) {
     return (
       <ErrorState
         description="Could not load your wishlist."
@@ -48,19 +39,24 @@ function WishlistContent() {
   const headerComponent =
     products.length > 0 ? (
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>Saved Styles</Text>
-        <Text style={styles.title}>
-          My Wishlist{" "}
-          <Text style={styles.count}>
-            ({products.length} {products.length === 1 ? "item" : "items"})
+        <View style={styles.headerLeft}>
+          <Text style={styles.eyebrow}>Saved Styles</Text>
+          <Text style={styles.title}>My Wishlist</Text>
+        </View>
+        <View style={styles.countPill}>
+          <Text style={styles.countText}>
+            {products.length} {products.length === 1 ? "item" : "items"}
           </Text>
-        </Text>
+        </View>
       </View>
     ) : null;
 
   return (
     <ProductGrid
       products={products}
+      loading={wishlistQuery.isLoading}
+      error={wishlistQuery.isError}
+      onRetry={() => wishlistQuery.refetch()}
       currency={currency}
       moveToBag
       ListHeaderComponent={headerComponent}
@@ -97,37 +93,38 @@ export function WishlistScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  loadingText: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: typography.size.sm,
-    color: colors.textSecondary,
-  },
   headerBlock: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
     paddingTop: spacing.xs,
     paddingBottom: spacing.md,
+  },
+  headerLeft: {
+    flex: 1,
   },
   eyebrow: {
     fontFamily: typography.fontFamily.bold,
     fontSize: 10,
     textTransform: "uppercase",
     letterSpacing: 1.6,
-    color: colors.textSecondary,
+    color: colors.brandAmber,
   },
   title: {
-    fontFamily: typography.fontFamily.bold,
+    fontFamily: typography.fontFamily.black,
     fontSize: typography.size.xl,
     color: colors.foreground,
     marginTop: 2,
   },
-  count: {
-    fontFamily: typography.fontFamily.medium,
-    fontSize: typography.size.md,
-    color: colors.textSecondary,
+  countPill: {
+    backgroundColor: colors.surfaceWarm,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  countText: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 11.5,
+    color: colors.foreground,
   },
 });

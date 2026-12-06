@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { ArrowDown, ArrowUp } from "lucide-react-native";
-import { colors, radius, spacing, typography } from "@/theme";
+import { triggerHaptic } from "@/utils/haptics";
+import { colors, radius, shadows, spacing, typography } from "@/theme";
 
 type Props = {
   isFetchingNextPage: boolean;
@@ -42,7 +43,10 @@ export function ProductListFooter({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Load more ${noun}`}
-          onPress={onLoadMore}
+          onPress={() => {
+            triggerHaptic("selection");
+            onLoadMore();
+          }}
           style={({ pressed }) => [styles.loadMoreBtn, pressed && styles.pressed]}
         >
           <ArrowDown size={14} color={colors.black} strokeWidth={2.2} />
@@ -61,7 +65,10 @@ export function ProductListFooter({
               accessibilityRole="button"
               accessibilityLabel="Back to top"
               hitSlop={8}
-              onPress={onBackToTop}
+              onPress={() => {
+                triggerHaptic("selection");
+                onBackToTop();
+              }}
               style={({ pressed }) => [styles.topBtn, pressed && styles.pressed]}
             >
               <ArrowUp size={13} color={colors.black} strokeWidth={2.2} />
@@ -95,12 +102,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.full,
     paddingHorizontal: spacing.xl,
-    paddingVertical: 10,
+    paddingVertical: 11,
     backgroundColor: colors.white,
+    ...shadows.xs,
   },
   loadMoreText: {
     fontFamily: typography.fontFamily.bold,
@@ -109,7 +115,7 @@ const styles = StyleSheet.create({
   },
   endWrap: {
     width: "100%",
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSoft,
     paddingTop: spacing.xl,
     alignItems: "center",
@@ -125,8 +131,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingVertical: 4,
-    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceWarm,
   },
   topBtnText: {
     fontFamily: typography.fontFamily.bold,

@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Check, ChevronDown } from "lucide-react-native";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { GradientSurface } from "@/components/ui/GradientSurface";
+import { triggerHaptic } from "@/utils/haptics";
 import {
   countActiveFilters,
   DEFAULT_SHOP_FILTERS,
@@ -10,7 +12,7 @@ import {
   type ShopFilterState,
   toggleFilterValue,
 } from "@/utils/shopFilters";
-import { colors, radius, spacing, typography } from "@/theme";
+import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { ShopFacets } from "@/types/models";
 
 type Props = {
@@ -77,6 +79,7 @@ export function ShopFiltersSheet({
   const priceMaxHint = facets?.priceRange?.max ? String(facets.priceRange.max) : "Any";
 
   const handleReset = () => {
+    triggerHaptic("selection");
     const reset: ShopFilterState = {
       ...DEFAULT_SHOP_FILTERS,
       sort: draft.sort,
@@ -85,6 +88,7 @@ export function ShopFiltersSheet({
   };
 
   const handleConfirm = () => {
+    triggerHaptic("light");
     onApply(draft);
     onClose();
   };
@@ -172,11 +176,19 @@ export function ShopFiltersSheet({
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: draft.isOnSale }}
-            onPress={() =>
-              setDraft((prev) => ({ ...prev, isOnSale: !prev.isOnSale }))
-            }
+            onPress={() => {
+              triggerHaptic("selection");
+              setDraft((prev) => ({ ...prev, isOnSale: !prev.isOnSale }));
+            }}
             style={[styles.chip, draft.isOnSale && styles.chipActive]}
           >
+            {draft.isOnSale ? (
+              <GradientSurface
+                colors={gradients.yellowCta}
+                direction="horizontal"
+                borderRadius={radius.full}
+              />
+            ) : null}
             <Text
               style={[styles.chipText, draft.isOnSale && styles.chipTextActive]}
             >
@@ -187,11 +199,19 @@ export function ShopFiltersSheet({
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: draft.isTrending }}
-            onPress={() =>
-              setDraft((prev) => ({ ...prev, isTrending: !prev.isTrending }))
-            }
+            onPress={() => {
+              triggerHaptic("selection");
+              setDraft((prev) => ({ ...prev, isTrending: !prev.isTrending }));
+            }}
             style={[styles.chip, draft.isTrending && styles.chipActive]}
           >
+            {draft.isTrending ? (
+              <GradientSurface
+                colors={gradients.yellowCta}
+                direction="horizontal"
+                borderRadius={radius.full}
+              />
+            ) : null}
             <Text
               style={[
                 styles.chipText,
@@ -214,14 +234,22 @@ export function ShopFiltersSheet({
                   key={size}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: active }}
-                  onPress={() =>
+                  onPress={() => {
+                    triggerHaptic("selection");
                     setDraft((prev) => ({
                       ...prev,
                       size: toggleFilterValue(prev.size, size),
-                    }))
-                  }
+                    }));
+                  }}
                   style={[styles.sizeChip, active && styles.chipActive]}
                 >
+                  {active ? (
+                    <GradientSurface
+                      colors={gradients.yellowCta}
+                      direction="horizontal"
+                      borderRadius={radius.lg}
+                    />
+                  ) : null}
                   <Text
                     style={[styles.chipText, active && styles.chipTextActive]}
                   >
@@ -245,14 +273,22 @@ export function ShopFiltersSheet({
                   key={colorName}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: active }}
-                  onPress={() =>
+                  onPress={() => {
+                    triggerHaptic("selection");
                     setDraft((prev) => ({
                       ...prev,
                       color: toggleFilterValue(prev.color, colorName),
-                    }))
-                  }
+                    }));
+                  }}
                   style={[styles.colorChip, active && styles.chipActive]}
                 >
+                  {active ? (
+                    <GradientSurface
+                      colors={gradients.yellowCta}
+                      direction="horizontal"
+                      borderRadius={radius.full}
+                    />
+                  ) : null}
                   {dotHex ? (
                     <View
                       style={[
@@ -284,12 +320,13 @@ export function ShopFiltersSheet({
                   key={brand._id}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: active }}
-                  onPress={() =>
+                  onPress={() => {
+                    triggerHaptic("selection");
                     setDraft((prev) => ({
                       ...prev,
                       brand: toggleFilterValue(prev.brand, brand.slug),
-                    }))
-                  }
+                    }));
+                  }}
                   style={[styles.brandRow, active && styles.brandRowActive]}
                 >
                   <Text
@@ -319,7 +356,7 @@ export function ShopFiltersSheet({
 
 const styles = StyleSheet.create({
   section: {
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSoft,
     paddingVertical: spacing.md,
   },
@@ -327,11 +364,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    paddingVertical: 2,
   },
   sectionTitle: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: 12.5,
-    letterSpacing: 1,
+    fontSize: 12,
+    letterSpacing: 1.1,
     textTransform: "uppercase",
     color: colors.foreground,
   },
@@ -355,11 +393,9 @@ const styles = StyleSheet.create({
     color: colors.brandStone,
   },
   priceInput: {
-    height: 42,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    height: 44,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
     paddingHorizontal: spacing.md,
     fontFamily: typography.fontFamily.medium,
     fontSize: 14,
@@ -371,37 +407,34 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 9,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceWarm,
+    overflow: "hidden",
   },
   sizeChip: {
-    minWidth: 46,
+    minWidth: 50,
     alignItems: "center",
     paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    paddingVertical: 9,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceWarm,
+    overflow: "hidden",
   },
   colorChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 9,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceWarm,
+    overflow: "hidden",
   },
   colorDot: {
-    width: 11,
-    height: 11,
+    width: 12,
+    height: 12,
     borderRadius: radius.full,
   },
   colorDotLight: {
@@ -409,8 +442,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chipActive: {
-    borderColor: colors.brandAmber,
     backgroundColor: colors.brandYellow,
+    ...shadows.xs,
   },
   chipText: {
     fontFamily: typography.fontFamily.semibold,
@@ -422,19 +455,20 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.bold,
   },
   brandList: {
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm + 3,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
   },
   brandRowActive: {
-    backgroundColor: colors.amberMuted,
+    backgroundColor: colors.white,
+    ...shadows.xs,
   },
   brandName: {
     fontFamily: typography.fontFamily.medium,
@@ -446,9 +480,9 @@ const styles = StyleSheet.create({
     color: colors.black,
   },
   checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: radius.xs,
+    width: 20,
+    height: 20,
+    borderRadius: radius.sm,
     borderWidth: 1.5,
     borderColor: colors.brandStone,
     alignItems: "center",
@@ -465,11 +499,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   clearBtn: {
-    height: 46,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    height: 48,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surfaceWarm,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -488,6 +521,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
   },
 });
