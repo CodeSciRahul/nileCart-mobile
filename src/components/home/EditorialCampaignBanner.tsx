@@ -20,9 +20,14 @@ type Props = {
   variant: EditorialBannerVariant;
 };
 
+function cleanCopy(value?: string | null) {
+  const text = value?.trim();
+  return text || "";
+}
+
 /**
- * Elevated editorial campaign banner card with mobileImage-first responsive fallback,
- * disk caching, gradient CTAs, and crisp text contrast overlays.
+ * Full-bleed campaign photo. Copy and the shop pill sit on the image itself,
+ * with no frosted card or extra label. The whole banner stays tappable.
  */
 function EditorialCampaignBannerComponent({ section, variant }: Props) {
   if (!section || section.isActive === false) return null;
@@ -31,29 +36,25 @@ function EditorialCampaignBannerComponent({ section, variant }: Props) {
   const mobileImage = campaign?.mobileImage ?? section.mobileImage;
   const desktopImage = campaign?.image ?? section.image;
   const href = campaign?.ctaLink || section.ctaLink || "/shop/all";
-  const ctaText = campaign?.ctaText || section.ctaText || "SHOP NOW";
+  const ctaText = cleanCopy(campaign?.ctaText || section.ctaText);
+
+  const headline = cleanCopy(section.title);
+  const supporting = cleanCopy(section.subtitle);
 
   const isSplitFromPrice =
-    variant === "new_arrivals" &&
-    (section.title || "").toLowerCase().includes("from");
-
-  const splitHeadline = section.title || "FROM ₦390";
+    variant === "new_arrivals" && headline.toLowerCase().includes("from");
   const newArrivalsValue = isSplitFromPrice
-    ? splitHeadline.replace(/from/i, "").trim()
-    : splitHeadline;
+    ? headline.replace(/from/i, "").trim()
+    : headline;
 
-  const clearanceTitle = section.title || "LAST CHANCES";
-  const remainingClearance = clearanceTitle
-    .toLowerCase()
-    .includes("last chances")
-    ? clearanceTitle.replace(/last chances/i, "").trim()
-    : clearanceTitle;
   const isClearanceSplit =
-    clearanceTitle.toLowerCase().includes("last chances") &&
-    Boolean(remainingClearance);
+    headline.toLowerCase().includes("last chances") &&
+    Boolean(headline.replace(/last chances/i, "").trim());
   const clearanceMain = isClearanceSplit
-    ? remainingClearance
-    : clearanceTitle;
+    ? headline.replace(/last chances/i, "").trim()
+    : headline;
+
+  const hasCopy = Boolean(headline || supporting);
 
   const aspectRatio =
     variant === "clearance"
@@ -94,65 +95,49 @@ function EditorialCampaignBannerComponent({ section, variant }: Props) {
           )}
         />
 
-        {variant === "bestsellers" ? (
+        {variant === "bestsellers" && hasCopy ? (
           <View style={styles.rightHalfLockup} pointerEvents="none">
-            <View style={styles.frostedLockup}>
+            {headline ? (
               <Text style={styles.bestsellerHeadline} numberOfLines={2}>
-                {section.title || "Hot right now. Best Sellers."}
+                {headline}
               </Text>
-              {section.subtitle ? (
-                <Text style={styles.bestsellerPrice} numberOfLines={1}>
-                  {section.subtitle}
-                </Text>
-              ) : null}
-              <View style={styles.yellowPill}>
-                <GradientSurface
-                  colors={gradients.yellowCta}
-                  direction="horizontal"
-                  borderRadius={radius.full}
-                />
-                <Text style={styles.yellowPillText}>{ctaText}</Text>
-                <ArrowRight size={11} color={colors.brandInk} strokeWidth={2.4} />
-              </View>
-            </View>
+            ) : null}
+            {supporting ? (
+              <Text style={styles.bestsellerPrice} numberOfLines={1}>
+                {supporting}
+              </Text>
+            ) : null}
+            {ctaText ? <ShopPill label={ctaText} /> : null}
           </View>
         ) : null}
 
-        {variant === "new_arrivals" ? (
+        {variant === "new_arrivals" && hasCopy ? (
           <View style={styles.rightHalfStartLockup} pointerEvents="none">
-            <View style={styles.frostedStartLockup}>
-              {section.subtitle ? (
-                <Text style={styles.eyebrowDark} numberOfLines={1}>
-                  {section.subtitle}
-                </Text>
-              ) : null}
-              {isSplitFromPrice ? (
-                <Text style={styles.fromSmall}>FROM</Text>
-              ) : null}
+            {supporting ? (
+              <Text style={styles.eyebrowDark} numberOfLines={1}>
+                {supporting}
+              </Text>
+            ) : null}
+            {isSplitFromPrice ? (
+              <Text style={styles.fromSmall}>FROM</Text>
+            ) : null}
+            {newArrivalsValue ? (
               <Text style={styles.newArrivalsBig} numberOfLines={2}>
                 {newArrivalsValue}
               </Text>
-              <View style={styles.yellowPill}>
-                <GradientSurface
-                  colors={gradients.yellowCta}
-                  direction="horizontal"
-                  borderRadius={radius.full}
-                />
-                <Text style={styles.yellowPillText}>{ctaText}</Text>
-                <ArrowRight size={11} color={colors.brandInk} strokeWidth={2.4} />
-              </View>
-            </View>
+            ) : null}
+            {ctaText ? <ShopPill label={ctaText} /> : null}
           </View>
         ) : null}
 
-        {variant === "clearance" ? (
+        {variant === "clearance" && hasCopy ? (
           <View style={styles.centeredLockup} pointerEvents="none">
-            <View style={styles.clearanceCard}>
-              {section.subtitle ? (
-                <Text style={styles.clearanceEyebrow} numberOfLines={1}>
-                  {section.subtitle}
-                </Text>
-              ) : null}
+            {supporting ? (
+              <Text style={styles.clearanceEyebrow} numberOfLines={2}>
+                {supporting}
+              </Text>
+            ) : null}
+            {headline ? (
               <View style={styles.clearanceRow}>
                 {isClearanceSplit ? (
                   <View style={styles.lastChancesStack}>
@@ -160,24 +145,16 @@ function EditorialCampaignBannerComponent({ section, variant }: Props) {
                     <Text style={styles.lastChancesWord}>CHANCES</Text>
                   </View>
                 ) : null}
-                <Text style={styles.clearanceMain} numberOfLines={1}>
+                <Text style={styles.clearanceMain} numberOfLines={2}>
                   {clearanceMain}
                 </Text>
               </View>
-              <View style={styles.blackPill}>
-                <GradientSurface
-                  colors={gradients.primaryCta}
-                  direction="horizontal"
-                  borderRadius={radius.full}
-                />
-                <Text style={styles.blackPillText}>{ctaText}</Text>
-                <ArrowRight size={11} color={colors.brandYellow} strokeWidth={2.4} />
-              </View>
-            </View>
+            ) : null}
+            {ctaText ? <ShopPill label={ctaText} tone="ink" /> : null}
           </View>
         ) : null}
 
-        {variant === "statement" ? (
+        {variant === "statement" && hasCopy ? (
           <View style={styles.statementScrim} pointerEvents="none">
             <GradientSurface colors={gradients.obsidianPromo} direction="diagonal" />
             <View style={styles.centeredLockup}>
@@ -195,6 +172,18 @@ function EditorialCampaignBannerComponent({ section, variant }: Props) {
           </View>
         ) : null}
       </Pressable>
+    </View>
+  );
+}
+
+function ShopPill({ label, tone = "yellow" }: { label: string; tone?: "yellow" | "ink" }) {
+  const ink = tone === "ink";
+  return (
+    <View style={[styles.shopPill, ink ? styles.shopPillInk : styles.shopPillYellow]}>
+      <Text style={[styles.shopPillText, ink && styles.shopPillTextOnInk]} numberOfLines={1}>
+        {label}
+      </Text>
+      <ArrowRight size={13} color={ink ? colors.white : colors.brandInk} strokeWidth={2.5} />
     </View>
   );
 }
@@ -237,97 +226,95 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     bottom: 0,
-    right: spacing.sm,
-    width: "54%",
+    right: 0,
+    width: "52%",
     alignItems: "center",
     justifyContent: "center",
-  },
-  frostedLockup: {
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.88)",
-    borderRadius: radius.xl,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    ...shadows.sm,
+    paddingHorizontal: spacing.lg,
   },
   rightHalfStartLockup: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    right: spacing.sm,
-    width: "54%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  frostedStartLockup: {
+    right: 0,
+    width: "50%",
     alignItems: "flex-start",
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    borderRadius: radius.xl,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    ...shadows.sm,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
   },
   centeredLockup: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
   },
   bestsellerHeadline: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 12.5,
-    lineHeight: 16,
-    color: colors.foreground,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: -0.2,
+    color: colors.brandInk,
     textAlign: "center",
+    textShadowColor: "rgba(255, 255, 255, 0.55)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
   },
   bestsellerPrice: {
     marginTop: 2,
     fontFamily: typography.fontFamily.black,
-    fontSize: 22,
-    lineHeight: 26,
-    letterSpacing: -0.5,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.8,
     color: colors.black,
     fontVariant: ["tabular-nums"],
     textAlign: "center",
+    textShadowColor: "rgba(255, 255, 255, 0.45)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   eyebrowDark: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    letterSpacing: 2,
+    fontFamily: typography.fontFamily.extrabold,
+    fontSize: 11,
+    letterSpacing: 1.6,
     textTransform: "uppercase",
-    color: colors.brandAmber,
+    color: colors.brandInk,
+    textShadowColor: "rgba(255, 255, 255, 0.45)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   fromSmall: {
-    marginTop: 2,
+    marginTop: 4,
     fontFamily: typography.fontFamily.medium,
-    fontSize: 13,
-    lineHeight: 17,
-    color: colors.foreground,
+    fontSize: 14,
+    lineHeight: 18,
+    letterSpacing: 0.4,
+    color: colors.brandInk,
+    textShadowColor: "rgba(255, 255, 255, 0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   newArrivalsBig: {
     fontFamily: typography.fontFamily.black,
-    fontSize: 27,
-    lineHeight: 31,
-    letterSpacing: -0.6,
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -0.9,
     fontVariant: ["tabular-nums"],
     color: colors.black,
-  },
-  clearanceCard: {
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderRadius: radius.xl,
-    maxWidth: "92%",
-    ...shadows.md,
+    textShadowColor: "rgba(255, 255, 255, 0.45)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   clearanceEyebrow: {
     fontFamily: typography.fontFamily.extrabold,
-    fontSize: 9.5,
-    letterSpacing: 1.8,
+    fontSize: 11,
+    lineHeight: 15,
+    letterSpacing: 1.4,
     textTransform: "uppercase",
-    color: colors.foreground,
+    color: colors.white,
     textAlign: "center",
+    textShadowColor: "rgba(0, 0, 0, 0.45)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   clearanceRow: {
     marginTop: spacing.xs,
@@ -341,55 +328,51 @@ const styles = StyleSheet.create({
   },
   lastChancesWord: {
     fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    lineHeight: 12,
-    color: colors.black,
+    fontSize: 11,
+    lineHeight: 13,
+    color: colors.white,
     textTransform: "uppercase",
+    textShadowColor: "rgba(0, 0, 0, 0.4)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   clearanceMain: {
     fontFamily: typography.fontFamily.black,
-    fontSize: 23,
-    lineHeight: 27,
-    letterSpacing: -0.5,
-    color: colors.black,
+    fontSize: 26,
+    lineHeight: 30,
+    letterSpacing: -0.6,
+    color: colors.white,
+    textAlign: "center",
     fontVariant: ["tabular-nums"],
+    textShadowColor: "rgba(0, 0, 0, 0.4)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
-  yellowPill: {
-    marginTop: spacing.sm,
+  shopPill: {
+    marginTop: spacing.md,
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: colors.brandYellow,
-    paddingHorizontal: spacing.md + 2,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: radius.full,
-    overflow: "hidden",
-    ...shadows.sm,
   },
-  yellowPillText: {
+  shopPillYellow: {
+    backgroundColor: colors.brandYellow,
+  },
+  shopPillInk: {
+    backgroundColor: colors.brandInk,
+  },
+  shopPillText: {
+    flexShrink: 1,
     fontFamily: typography.fontFamily.black,
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: 11,
+    letterSpacing: 0.7,
     textTransform: "uppercase",
     color: colors.brandInk,
   },
-  blackPill: {
-    marginTop: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: colors.brandInk,
-    paddingHorizontal: spacing.md + 2,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    overflow: "hidden",
-    ...shadows.xs,
-  },
-  blackPillText: {
-    fontFamily: typography.fontFamily.black,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: "uppercase",
+  shopPillTextOnInk: {
     color: colors.white,
   },
   statementScrim: {

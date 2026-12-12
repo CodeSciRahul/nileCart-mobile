@@ -31,9 +31,8 @@ function SpecialOffersGridComponent({ section }: Props) {
     id: item._id || `offer-${idx}`,
     mobileImage: item.mobileImage,
     image: item.image,
-    caption: item.caption || item.title || `Offer ${idx + 1}`,
-    kicker: item.kicker || "SPECIAL",
-    price: item.price || "",
+    caption: (item.caption || item.title || "").trim(),
+    price: (item.price || "").trim(),
     link: item.link || section.ctaLink || "/shop/all",
   }));
 
@@ -68,7 +67,7 @@ function SpecialOffersGridComponent({ section }: Props) {
           <Pressable
             key={tile.id}
             accessibilityRole="button"
-            accessibilityLabel={`${tile.caption} ${tile.kicker} ${tile.price}`}
+            accessibilityLabel={[tile.caption, tile.price].filter(Boolean).join(" ") || "Offer"}
             onPress={() => {
               triggerHaptic("light");
               router.push(resolveStorefrontRoute(tile.link) as Href);
@@ -92,46 +91,34 @@ function SpecialOffersGridComponent({ section }: Props) {
                     <View style={styles.placeholderIcon}>
                       <ImagePlus size={18} color={colors.brandStone} strokeWidth={1.6} />
                     </View>
-                    <Text style={styles.kickerDark}>{tile.kicker}</Text>
                     {tile.price ? (
                       <Text style={styles.pricePlaceholder}>{tile.price}</Text>
                     ) : null}
                   </View>
                 )}
               >
-                <GradientSurface
-                  colors={gradients.scrimDark}
-                  direction="vertical"
-                  style={styles.scrim}
-                />
-                <View style={styles.kickerPill} pointerEvents="none">
-                  <GradientSurface
-                    colors={gradients.yellowCta}
-                    direction="horizontal"
-                    borderRadius={radius.full}
-                  />
-                  <Text style={styles.kickerText} numberOfLines={1}>
-                    {tile.kicker}
-                  </Text>
-                </View>
-
-                <View style={styles.bottomOverlay} pointerEvents="none">
-                  {tile.price ? (
-                    <Text style={styles.priceOverlay} numberOfLines={1}>
-                      {tile.price}
-                    </Text>
-                  ) : null}
-                  <View style={styles.shopChip}>
-                    <Text style={styles.shopChipText}>Shop Now</Text>
-                    <ArrowRight size={11} color={colors.white} strokeWidth={2.3} />
-                  </View>
-                </View>
+                {tile.price ? (
+                  <>
+                    <GradientSurface
+                      colors={gradients.scrimDark}
+                      direction="vertical"
+                      style={styles.scrim}
+                    />
+                    <View style={styles.bottomOverlay} pointerEvents="none">
+                      <Text style={styles.priceOverlay} numberOfLines={1}>
+                        {tile.price}
+                      </Text>
+                    </View>
+                  </>
+                ) : null}
               </ResponsiveBannerImage>
             </View>
 
-            <Text style={styles.caption} numberOfLines={2}>
-              {tile.caption}
-            </Text>
+            {tile.caption ? (
+              <Text style={styles.caption} numberOfLines={2}>
+                {tile.caption}
+              </Text>
+            ) : null}
           </Pressable>
         ))}
       </View>
@@ -215,24 +202,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   scrim: {
-    top: "40%",
-  },
-  kickerPill: {
-    position: "absolute",
-    top: spacing.sm,
-    left: spacing.sm,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 3.5,
-    overflow: "hidden",
-    ...shadows.xs,
-  },
-  kickerText: {
-    fontFamily: typography.fontFamily.black,
-    fontSize: 9.5,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.brandInk,
+    top: "58%",
   },
   bottomOverlay: {
     position: "absolute",
@@ -248,22 +218,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: colors.white,
     fontVariant: ["tabular-nums"],
-  },
-  shopChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 4,
-    backgroundColor: "rgba(17, 17, 17, 0.56)",
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm + 1,
-    paddingVertical: 3,
-  },
-  shopChipText: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    letterSpacing: 0.4,
-    color: colors.white,
   },
   placeholder: {
     flex: 1,
@@ -281,13 +235,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 2,
-  },
-  kickerDark: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10,
-    letterSpacing: 1.3,
-    textTransform: "uppercase",
-    color: colors.brandStone,
   },
   pricePlaceholder: {
     fontFamily: typography.fontFamily.black,

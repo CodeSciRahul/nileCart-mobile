@@ -43,7 +43,7 @@ function TrendingCardsGridComponent({ section }: Props) {
     () =>
       rawItems.map((it, idx) => ({
         id: it._id || `trend-${idx}`,
-        title: it.title || it.caption || `Trend ${idx + 1}`,
+        title: (it.title || it.caption || "").trim(),
         mobileImage: it.mobileImage,
         image: it.image,
         link: it.link || section?.ctaLink || "/shop/all",
@@ -56,7 +56,7 @@ function TrendingCardsGridComponent({ section }: Props) {
     ({ item }: { item: TrendTile }) => (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={item.title}
+            accessibilityLabel={item.title || "Trending look"}
         onPress={() => {
           triggerHaptic("light");
           router.push(resolveStorefrontRoute(item.link) as Href);
@@ -80,24 +80,23 @@ function TrendingCardsGridComponent({ section }: Props) {
                 <View style={styles.placeholderIcon}>
                   <ImagePlus size={18} color={colors.brandStone} strokeWidth={1.6} />
                 </View>
-                <Text style={styles.placeholderLabel}>{item.title}</Text>
               </View>
             )}
           >
-            <GradientSurface
-              colors={gradients.scrimDark}
-              direction="vertical"
-              style={styles.scrim}
-            />
-            <View style={styles.overlayBottom} pointerEvents="none">
-              <Text style={styles.overlayTitle} numberOfLines={2}>
-                {item.title}
-              </Text>
-              <View style={styles.exploreRow}>
-                <Text style={styles.exploreText}>Explore edit</Text>
-                <ArrowRight size={11} color={colors.brandYellow} strokeWidth={2.4} />
-              </View>
-            </View>
+            {item.title ? (
+              <>
+                <GradientSurface
+                  colors={gradients.scrimDark}
+                  direction="vertical"
+                  style={styles.scrim}
+                />
+                <View style={styles.overlayBottom} pointerEvents="none">
+                  <Text style={styles.overlayTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                </View>
+              </>
+            ) : null}
           </ResponsiveBannerImage>
         </View>
       </Pressable>
@@ -232,7 +231,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   scrim: {
-    top: "44%",
+    top: "62%",
   },
   overlayBottom: {
     position: "absolute",
@@ -247,17 +246,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.white,
     letterSpacing: -0.15,
-  },
-  exploreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  exploreText: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 10.5,
-    color: colors.brandYellow,
-    letterSpacing: 0.3,
   },
   placeholder: {
     flex: 1,
@@ -274,11 +262,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: spacing.xs,
-  },
-  placeholderLabel: {
-    fontFamily: typography.fontFamily.bold,
-    fontSize: 12,
-    color: colors.foreground,
-    textAlign: "center",
   },
 });
