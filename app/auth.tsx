@@ -117,8 +117,21 @@ export default function AuthRoute() {
             <Lock size={13} color={colors.mutedForeground} style={styles.termsIcon} />
             <Text style={styles.termsText}>
               By continuing, you agree to our{" "}
-              <Text style={styles.termsStrong}>Terms of Service</Text> and{" "}
-              <Text style={styles.termsStrong}>Privacy Policy</Text>
+              <Text
+                accessibilityRole="link"
+                onPress={() => router.push("/terms-and-conditions" as never)}
+                style={styles.termsLink}
+              >
+                Terms &amp; Conditions
+              </Text>{" "}
+              and{" "}
+              <Text
+                accessibilityRole="link"
+                onPress={() => router.push("/privacy-policy" as never)}
+                style={styles.termsLink}
+              >
+                Privacy Policy
+              </Text>
             </Text>
           </View>
 
@@ -223,9 +236,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 18,
   },
-  termsStrong: {
+  termsLink: {
     fontFamily: typography.fontFamily.semibold,
     color: colors.foreground,
+    textDecorationLine: "underline",
   },
   guestBtn: {
     marginTop: spacing.xl,

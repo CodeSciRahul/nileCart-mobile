@@ -16,19 +16,25 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nilescart.mobile",
+      "buildNumber": "2",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "icon": {
         "dark": "./assets/ios-icon-dark.png",
         "light": "./assets/ios-icon-light.png"
       },
       "infoPlist": {
         "CFBundleDisplayName": "Nilescart",
+        "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Allow Nilescart to access your photos to set your profile picture.",
         "NSCameraUsageDescription": "Allow Nilescart to access your camera to take a profile picture.",
         "NSLocationWhenInUseUsageDescription": "Allow Nilescart to access your location to automatically fill your delivery address."
       },
       "associatedDomains": [
         "applinks:nilescart.com",
-        "applinks:www.nilescart.com"
+        "applinks:www.nilescart.com",
+        "applinks:beta.nilescart.com"
       ]
     },
     "android": {

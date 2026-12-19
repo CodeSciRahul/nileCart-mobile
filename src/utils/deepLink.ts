@@ -244,7 +244,13 @@ export function resolveDeepLinkTarget(parsed: ParsedDeepLink): ResolvedDeepLink 
     };
   }
 
-  if (pathname === "/help" || pathname === "/about" || pathname === "/lookbook") {
+  if (
+    pathname === "/help" ||
+    pathname === "/about" ||
+    pathname === "/lookbook" ||
+    pathname === "/terms-and-conditions" ||
+    pathname === "/privacy-policy"
+  ) {
     return {
       kind: "route",
       pathname,

@@ -10,12 +10,14 @@ import {
 import { router, type Href } from "expo-router";
 import {
   ChevronRight,
+  FileText,
   Heart,
   HelpCircle,
   Info,
   LogOut,
   MapPin,
   Package,
+  Shield,
   ShoppingBag,
   Sparkles,
   Tag,
@@ -59,7 +61,9 @@ const ACCOUNT: MenuItem[] = [
 ];
 
 const SUPPORT_AND_DISCOVER: MenuItem[] = [
-  { label: "Help, FAQs & Policies", hint: "Contact, returns, privacy & terms", href: "/help" as Href, icon: HelpCircle },
+  { label: "Help, FAQs & Policies", hint: "Contact, returns & support", href: "/help" as Href, icon: HelpCircle },
+  { label: "Privacy Policy", hint: "How we protect your data", href: "/privacy-policy" as Href, icon: Shield },
+  { label: "Terms & Conditions", hint: "Storefront terms & returns", href: "/terms-and-conditions" as Href, icon: FileText },
   { label: "Lookbook", hint: "Seasonal campaign edits", href: "/lookbook" as Href, icon: Sparkles },
   { label: "About Nilescart", hint: "Our brand story", href: "/about" as Href, icon: Info },
 ];

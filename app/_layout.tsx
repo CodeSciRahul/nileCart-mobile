@@ -241,6 +241,18 @@ export default function RootLayout() {
                   headerRight: () => <StackHeaderActions />,
                 }}
               />
+              <Stack.Screen
+                name="terms-and-conditions"
+                options={{
+                  title: "Terms & Conditions",
+                }}
+              />
+              <Stack.Screen
+                name="privacy-policy"
+                options={{
+                  title: "Privacy Policy",
+                }}
+              />
             </Stack>
             <ToastHost />
           </AuthBootstrap>

@@ -83,7 +83,6 @@ const FAQS = [
 export default function HelpRoute() {
   const insets = useSafeAreaInsets();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [openPolicy, setOpenPolicy] = useState<"privacy" | "terms" | null>(null);
 
   return (
     <ScrollView
@@ -199,42 +198,24 @@ export default function HelpRoute() {
         <Text style={styles.sectionTitle}>Legal & Store Policies</Text>
 
         <Pressable
-          onPress={() =>
-            setOpenPolicy((p) => (p === "privacy" ? null : "privacy"))
-          }
+          accessibilityRole="button"
+          onPress={() => router.push("/privacy-policy" as Href)}
           style={styles.policyRow}
         >
           <Shield size={16} color={colors.foreground} />
           <Text style={styles.policyTitle}>Privacy Policy</Text>
-          {openPolicy === "privacy" ? (
-            <ChevronUp size={16} color={colors.textSecondary} />
-          ) : (
-            <ChevronDown size={16} color={colors.textSecondary} />
-          )}
+          <ChevronRight size={16} color={colors.textSecondary} />
         </Pressable>
-        {openPolicy === "privacy" ? (
-          <Text style={styles.policyBody}>
-            Nilescart collects only the account, shipping address, and order details necessary to fulfill purchases, verify payments, and send order status updates. Sensitive payment processing is handled by encrypted payment providers, and authentication tokens remain stored securely on your device. You may deactivate your account anytime under Account → Delete Account.
-          </Text>
-        ) : null}
 
         <Pressable
-          onPress={() => setOpenPolicy((p) => (p === "terms" ? null : "terms"))}
+          accessibilityRole="button"
+          onPress={() => router.push("/terms-and-conditions" as Href)}
           style={[styles.policyRow, { borderBottomWidth: 0 }]}
         >
           <FileText size={16} color={colors.foreground} />
-          <Text style={styles.policyTitle}>Terms & Conditions</Text>
-          {openPolicy === "terms" ? (
-            <ChevronUp size={16} color={colors.textSecondary} />
-          ) : (
-            <ChevronDown size={16} color={colors.textSecondary} />
-          )}
+          <Text style={styles.policyTitle}>Terms &amp; Conditions</Text>
+          <ChevronRight size={16} color={colors.textSecondary} />
         </Pressable>
-        {openPolicy === "terms" ? (
-          <Text style={styles.policyBody}>
-            All listed prices include applicable taxes unless noted otherwise. Product availability and coupon eligibility are validated by the backend server at checkout. Unused items with intact tags qualify for 7-day easy returns. By placing an order on Nilescart, you agree to fair use and verified payment terms.
-          </Text>
-        ) : null}
       </View>
     </ScrollView>
   );
