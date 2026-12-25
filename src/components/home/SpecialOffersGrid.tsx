@@ -6,6 +6,7 @@ import { GradientSurface } from "@/components/ui/GradientSurface";
 import { ResponsiveBannerImage } from "@/components/home/ResponsiveBannerImage";
 import { triggerHaptic } from "@/utils/haptics";
 import { resolveStorefrontRoute } from "@/utils/deepLink";
+import { CURRENCY_CONFIG } from "@/utils/format";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { HomeSection } from "@/types/models";
 
@@ -32,7 +33,7 @@ function SpecialOffersGridComponent({ section }: Props) {
     mobileImage: item.mobileImage,
     image: item.image,
     caption: (item.caption || item.title || "").trim(),
-    price: (item.price || "").trim(),
+    price: (item.price || "").trim().replace(/₹\s*/g, `${CURRENCY_CONFIG.currencySymbol} `),
     link: item.link || section.ctaLink || "/shop/all",
   }));
 

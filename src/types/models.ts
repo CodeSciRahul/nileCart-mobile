@@ -434,6 +434,14 @@ export type Order = {
   orderStatus?: string;
   paymentMethod?: string;
   paymentStatus?: string;
+  flutterwave?: {
+    currency?: string;
+    txRef?: string;
+    transactionId?: string;
+    paidAt?: string;
+    channel?: string;
+    checkoutUrl?: string;
+  };
   total?: number;
   subtotal?: number;
   shippingFee?: number;

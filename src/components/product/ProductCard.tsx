@@ -15,11 +15,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { Heart, ShoppingBag } from "lucide-react-native";
 import { router } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import type { Product } from "@/types/models";
-import { queryKeys } from "@/constants/queryKeys";
-import { getPaymentConfig } from "@/services/checkoutService";
-import { getDiscountPercent, getProductImageUrls } from "@/utils/format";
+import { CURRENCY_CONFIG, getDiscountPercent, getProductImageUrls } from "@/utils/format";
 import { SPRING_POP, SPRING_SNAPPY, triggerHaptic } from "@/utils/haptics";
 import { AppImage } from "@/components/ui/AppImage";
 import { Badge } from "@/components/ui/Badge";
@@ -49,12 +46,6 @@ function ProductCardComponent({
   const toggleWishlist = useToggleWishlist();
   const isWishlisted = useIsProductWishlisted(product?._id, isWishlistedProp);
   const showToast = useUiStore((s) => s.showToast);
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-    enabled: !currencyProp,
-  });
 
   const cardScale = useSharedValue(1);
   const heartScale = useSharedValue(1);
@@ -67,7 +58,7 @@ function ProductCardComponent({
     transform: [{ scale: heartScale.value }],
   }));
 
-  const currency = currencyProp || paymentConfigQuery.data?.currency || "UGX";
+  const currency = currencyProp || CURRENCY_CONFIG.currency;
   const imageUri = useMemo(() => getProductImageUrls(product)[0], [product]);
   const defaultVariant = useMemo(
     () =>

@@ -14,13 +14,12 @@ import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { GradientSurface } from "@/components/ui/GradientSurface";
 import { ProductCardSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { queryKeys } from "@/constants/queryKeys";
-import { getPaymentConfig } from "@/services/checkoutService";
 import { getProducts } from "@/services/productService";
 import { getSellerBySlugOrId } from "@/services/sellerService";
 import { triggerHaptic } from "@/utils/haptics";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
 import type { Product } from "@/types/models";
-import { getImageUrl } from "@/utils/format";
+import { CURRENCY_CONFIG, getImageUrl } from "@/utils/format";
 
 type Props = {
   slug: string;
@@ -35,13 +34,7 @@ export function StoreScreen({ slug }: Props) {
 
   const seller = sellerQuery.data?.seller;
   const sellerId = seller?._id;
-
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   const productsQuery = useInfiniteQuery({
     queryKey: queryKeys.products.list({ seller: sellerId, limit: 12 }),

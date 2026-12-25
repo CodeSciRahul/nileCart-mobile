@@ -36,7 +36,6 @@ import {
   cancelOrder,
   getOrderById,
   getOrderTracking,
-  getPaymentConfig,
   requestOrderReturn,
   rescheduleShipment,
 } from "@/services/checkoutService";
@@ -46,7 +45,12 @@ import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
-import { formatMoney, getImageUrl, getOrderItemImage } from "@/utils/format";
+import {
+  CURRENCY_CONFIG,
+  formatMoney,
+  getImageUrl,
+  getOrderItemImage,
+} from "@/utils/format";
 import { buildAuthHref } from "@/utils/navigation";
 import { colors, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import { OrderItemReviewButton, getOrderItemProductId } from "@/components/reviews/OrderItemReviewButton";
@@ -188,12 +192,7 @@ export default function OrderDetailRoute() {
     },
   });
 
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   const cancelMutation = useMutation({
     mutationFn: () => cancelOrder(String(id), reason.trim() || undefined),
@@ -431,6 +430,7 @@ export default function OrderDetailRoute() {
                     month: "short",
                     hour: "2-digit",
                     minute: "2-digit",
+                    timeZone: CURRENCY_CONFIG.timezone,
                   })
                 : null;
               return (
@@ -601,6 +601,11 @@ export default function OrderDetailRoute() {
               <CreditCard size={12} color={colors.brandStone} strokeWidth={1.75} />
               <Text style={styles.paymentText}>
                 {order.paymentMethod ? order.paymentMethod.toUpperCase() : "—"}
+                {order.paymentMethod === "card" &&
+                order.flutterwave?.currency &&
+                order.flutterwave.currency !== CURRENCY_CONFIG.currency
+                  ? ` (${order.flutterwave.currency})`
+                  : ""}
               </Text>
             </View>
             <View

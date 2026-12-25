@@ -1,5 +1,5 @@
 import type { BrandRef, Product, ProductVariant } from "@/types/models";
-import { getImageUrl, getProductImageUrls } from "@/utils/format";
+import { CURRENCY_CONFIG, getImageUrl, getProductImageUrls } from "@/utils/format";
 
 export function getBrandName(brand?: string | BrandRef | null): string | undefined {
   if (!brand) return undefined;
@@ -161,7 +161,7 @@ export function getEstimatedDelivery(pincode?: string) {
   const addDays = (days: number) => {
     const d = new Date(now);
     d.setDate(d.getDate() + days);
-    return d.toLocaleDateString("en-IN", {
+    return d.toLocaleDateString(CURRENCY_CONFIG.locale, {
       weekday: "short",
       month: "short",
       day: "numeric",

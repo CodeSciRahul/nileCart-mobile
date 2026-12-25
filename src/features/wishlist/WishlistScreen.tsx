@@ -1,10 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import { Heart } from "lucide-react-native";
-import { queryKeys } from "@/constants/queryKeys";
-import { getPaymentConfig } from "@/services/checkoutService";
 import { useWishlistQuery } from "@/hooks/useWishlist";
+import { CURRENCY_CONFIG } from "@/utils/format";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ProductGrid } from "@/components/product/ProductGrid";
@@ -14,12 +12,7 @@ import type { Product } from "@/types/models";
 
 function WishlistContent() {
   const wishlistQuery = useWishlistQuery();
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   if (wishlistQuery.isError && !wishlistQuery.data) {
     return (

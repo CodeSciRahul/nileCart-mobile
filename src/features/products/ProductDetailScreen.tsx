@@ -12,7 +12,6 @@ import { router } from "expo-router";
 import { queryKeys } from "@/constants/queryKeys";
 import { getProductBySlug } from "@/services/productService";
 import { addCartItem, getCart } from "@/services/cartService";
-import { getPaymentConfig } from "@/services/checkoutService";
 import { getWishlist, toggleWishlist } from "@/services/wishlistService";
 import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
@@ -26,7 +25,7 @@ import {
   getGalleryMedia,
   pickInitialVariant,
 } from "@/utils/product";
-import { getDiscountPercent } from "@/utils/format";
+import { CURRENCY_CONFIG, getDiscountPercent } from "@/utils/format";
 import { shareProduct } from "@/utils/productShare";
 import { navigateBackOrFallback } from "@/utils/navigation";
 import { Button } from "@/components/ui/Button";
@@ -68,12 +67,7 @@ export function ProductDetailScreen({ slug }: Props) {
     enabled: Boolean(slug),
   });
 
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   const cartQuery = useQuery({
     queryKey: queryKeys.cart,
