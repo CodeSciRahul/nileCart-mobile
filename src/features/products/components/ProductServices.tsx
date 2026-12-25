@@ -1,7 +1,17 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import * as Location from "expo-location";
+import {
+  AlertCircle,
   CheckCircle2,
+  LocateFixed,
   Lock,
   MapPin,
   RotateCcw,
@@ -9,60 +19,146 @@ import {
   Truck,
 } from "lucide-react-native";
 import { GradientSurface } from "@/components/ui/GradientSurface";
+import {
+  checkDeliveryAvailability,
+  type DeliveryCheckResponse,
+} from "@/services/checkoutService";
 import { triggerHaptic } from "@/utils/haptics";
+import { formatCurrency } from "@/utils/format";
 import { colors, gradients, radius, shadows, spacing, typography } from "@/theme";
-import { getEstimatedDelivery } from "@/utils/product";
 
-export function ProductServices() {
-  const [pincode, setPincode] = useState("");
-  const [checkedPin, setCheckedPin] = useState<string | null>(null);
+type Props = {
+  productId?: string;
+  sellerId?: string;
+};
+
+export function ProductServices({ productId, sellerId }: Props) {
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<DeliveryCheckResponse | null>(null);
+  const [checking, setChecking] = useState(false);
   const [pinError, setPinError] = useState("");
 
-  const handleCheckPin = () => {
-    const clean = pincode.trim();
-    if (clean.length < 4) {
+  const handleCheckLocation = async () => {
+    const clean = query.trim();
+    if (clean.length < 2) {
       triggerHaptic("warning");
-      setPinError("Enter a valid postal or delivery pincode");
-      setCheckedPin(null);
+      setPinError("Enter a city, area, or postal code (e.g. Kampala, Ntinda)");
+      setResult(null);
       return;
     }
-    triggerHaptic("light");
+
     setPinError("");
-    setCheckedPin(clean);
+    setChecking(true);
+    try {
+      const res = await checkDeliveryAvailability({
+        query: clean,
+        productId,
+        sellerId,
+      });
+      triggerHaptic(res.serviceable ? "light" : "warning");
+      setResult(res);
+    } catch (err) {
+      triggerHaptic("error");
+      setPinError(
+        err instanceof Error ? err.message : "Could not check delivery availability."
+      );
+      setResult(null);
+    } finally {
+      setChecking(false);
+    }
   };
 
-  const handleChangePin = () => {
+  const handleUseGps = async () => {
+    setPinError("");
+    setChecking(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== "granted") {
+        setPinError("Location permission denied. Type your area or city instead.");
+        setChecking(false);
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const res = await checkDeliveryAvailability({
+        query: "Current GPS location",
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        productId,
+        sellerId,
+      });
+      triggerHaptic(res.serviceable ? "light" : "warning");
+      setResult(res);
+      if (res.locationLabel) setQuery(res.locationLabel);
+    } catch (err) {
+      setPinError(
+        err instanceof Error ? err.message : "Unable to detect current location."
+      );
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleChangeLocation = () => {
     triggerHaptic("selection");
-    setCheckedPin(null);
+    setResult(null);
     setPinError("");
   };
-
-  const estimate = checkedPin ? getEstimatedDelivery(checkedPin) : null;
 
   return (
     <View style={styles.card}>
-      <Text style={styles.sectionTitle}>Delivery & Services</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.sectionTitle}>Delivery &amp; Services</Text>
+        <Pressable
+          onPress={handleUseGps}
+          disabled={checking}
+          hitSlop={8}
+          style={({ pressed }) => [styles.gpsBtn, pressed && styles.pressed]}
+        >
+          <LocateFixed size={13} color={colors.brandAmber} />
+          <Text style={styles.gpsText}>Use GPS</Text>
+        </Pressable>
+      </View>
 
       <View style={styles.pincodeCard}>
-        {checkedPin && estimate ? (
+        {result ? (
           <View style={styles.checkedRow}>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flex: 1, gap: 3 }}>
               <View style={styles.pinMatchedRow}>
-                <CheckCircle2 size={14} color={colors.success} />
+                {result.serviceable ? (
+                  <CheckCircle2 size={14} color={colors.success} />
+                ) : (
+                  <AlertCircle size={14} color={colors.warning} />
+                )}
                 <Text style={styles.pinMatchedTitle}>
-                  Delivering to <Text style={styles.pinBold}>{checkedPin}</Text>
+                  {result.serviceable ? "Delivering to " : "Not serviceable: "}
+                  <Text style={styles.pinBold}>{result.locationLabel || query}</Text>
                 </Text>
               </View>
-              <Text style={styles.etaText}>
-                {estimate.text}
-                {estimate.express ? " · Express Dispatch" : " · Standard Shipping"}
-              </Text>
-              <Text style={styles.codHint}>
-                Cash on Delivery & Online Payment available
-              </Text>
+
+              {result.serviceable ? (
+                <>
+                  <Text style={styles.etaText}>
+                    {result.estimatedDeliveryText} · {result.deliveryType || "Tookan"}
+                  </Text>
+                  <Text style={styles.codHint}>
+                    {result.regionName ? `${result.regionName} zone` : "Tookan coverage"}
+                    {result.activeRiders && result.activeRiders > 0
+                      ? ` · ${result.activeRiders} active couriers`
+                      : ""}
+                    {" · "}COD &amp; Free shipping over{" "}
+                    {formatCurrency(result.freeShippingThreshold ?? 999)}
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.unavailableText}>
+                  {result.message || "Outside active Tookan delivery zone."}
+                </Text>
+              )}
             </View>
             <Pressable
-              onPress={handleChangePin}
+              onPress={handleChangeLocation}
               hitSlop={8}
               style={({ pressed }) => [styles.changePinBtn, pressed && styles.pressed]}
             >
@@ -73,21 +169,21 @@ export function ProductServices() {
           <View style={styles.inputWrap}>
             <MapPin size={16} color={colors.brandAmber} />
             <TextInput
-              value={pincode}
+              value={query}
               onChangeText={(text) => {
-                setPincode(text);
+                setQuery(text);
                 if (pinError) setPinError("");
               }}
-              placeholder="Enter delivery pincode / postal code"
+              placeholder="Area, city, or postal code (e.g. Kampala)"
               placeholderTextColor={colors.textSecondary}
-              keyboardType="number-pad"
-              maxLength={8}
               returnKeyType="done"
-              onSubmitEditing={handleCheckPin}
+              onSubmitEditing={handleCheckLocation}
+              editable={!checking}
               style={styles.input}
             />
             <Pressable
-              onPress={handleCheckPin}
+              onPress={handleCheckLocation}
+              disabled={checking}
               hitSlop={8}
               style={({ pressed }) => [styles.checkBtn, pressed && styles.pressed]}
             >
@@ -96,7 +192,11 @@ export function ProductServices() {
                 direction="horizontal"
                 borderRadius={radius.full}
               />
-              <Text style={styles.checkBtnText}>Check</Text>
+              {checking ? (
+                <ActivityIndicator size="small" color={colors.primaryForeground} />
+              ) : (
+                <Text style={styles.checkBtnText}>Check</Text>
+              )}
             </Pressable>
           </View>
         )}
@@ -149,11 +249,28 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     ...shadows.card,
   },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
   sectionTitle: {
     fontFamily: typography.fontFamily.bold,
     fontSize: 15,
     color: colors.foreground,
-    marginBottom: 10,
+  },
+  gpsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  gpsText: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 12,
+    color: colors.foreground,
   },
   pincodeCard: {
     backgroundColor: colors.surfaceWarm,
@@ -169,12 +286,16 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontFamily: typography.fontFamily.regular,
     fontSize: 13,
     color: colors.foreground,
     paddingVertical: 6,
   },
   checkBtn: {
+    minWidth: 64,
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: radius.full,
@@ -198,6 +319,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   pinMatchedTitle: {
+    flex: 1,
     fontFamily: typography.fontFamily.medium,
     fontSize: 12.5,
     color: colors.foreground,
@@ -216,6 +338,12 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: colors.textSecondary,
     marginTop: 1,
+  },
+  unavailableText: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 11.5,
+    color: colors.warning,
+    marginTop: 2,
   },
   changePinBtn: {
     paddingHorizontal: 12,

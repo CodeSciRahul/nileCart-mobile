@@ -14,12 +14,11 @@ import { router } from "expo-router";
 import { Check, Copy, Tag, Ticket } from "lucide-react-native";
 import { queryKeys } from "@/constants/queryKeys";
 import { getActiveCoupons, type ActiveCoupon } from "@/services/couponService";
-import { getPaymentConfig } from "@/services/checkoutService";
 import { useUiStore } from "@/store/uiStore";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/EmptyState";
-import { formatMoney } from "@/utils/format";
+import { CURRENCY_CONFIG, formatMoney } from "@/utils/format";
 import { colors, radius, shadows, spacing, textStyles, typography } from "@/theme";
 
 function formatDiscountLabel(coupon: ActiveCoupon, currency: string) {
@@ -43,12 +42,7 @@ function CouponsContent() {
     queryFn: getActiveCoupons,
   });
 
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   if (couponsQuery.isLoading) {
     return (

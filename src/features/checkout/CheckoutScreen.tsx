@@ -44,7 +44,7 @@ import { useUiStore } from "@/store/uiStore";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { AddressBottomSheet } from "@/components/address/AddressBottomSheet";
-import { formatMoney } from "@/utils/format";
+import { CURRENCY_CONFIG, formatCurrency } from "@/utils/format";
 import { buildAuthHref } from "@/utils/navigation";
 import { colors, radius, shadows, spacing, typography } from "@/theme";
 import type { Address, CartItem } from "@/types/models";
@@ -195,13 +195,13 @@ export function CheckoutScreen() {
       ? selectedAddressId
       : defaultAddressId;
 
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
   const onlineEnabled = paymentConfigQuery.data?.onlinePaymentsEnabled ?? false;
   const items = (cartQuery.data?.cart?.items ||
     cartQuery.data?.items ||
     []) as CartItem[];
   const orderTotal = cartQuery.data?.total ?? cartQuery.data?.subtotal ?? 0;
-  const formattedTotal = formatMoney(orderTotal, currency);
+  const formattedTotal = formatCurrency(orderTotal);
 
   const hasStockIssue = items.some((item) => {
     const variant =

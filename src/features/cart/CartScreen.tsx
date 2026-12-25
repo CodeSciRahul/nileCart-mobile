@@ -9,10 +9,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ShieldCheck, ShoppingBag } from "lucide-react-native";
-import { queryKeys } from "@/constants/queryKeys";
-import { getPaymentConfig } from "@/services/checkoutService";
 import {
   useCartQuery,
   useRemoveCartItem,
@@ -27,7 +24,7 @@ import { PriceSummary } from "@/components/checkout/PriceSummary";
 import { BagItemCard } from "@/features/cart/components/BagItemCard";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
-import { formatMoney } from "@/utils/format";
+import { CURRENCY_CONFIG, formatMoney } from "@/utils/format";
 import { buildAuthHref } from "@/utils/navigation";
 import { colors, radius, shadows, spacing, typography } from "@/theme";
 import type { CartItem, ProductVariant } from "@/types/models";
@@ -39,12 +36,7 @@ export function CartScreen() {
 
   const cartQuery = useCartQuery();
   const wishlistQuery = useWishlistQuery();
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   const updateItem = useUpdateCartItem();
   const removeItem = useRemoveCartItem();
@@ -204,7 +196,6 @@ export function CartScreen() {
             refreshing={cartQuery.isRefetching}
             onRefresh={() => {
               void cartQuery.refetch();
-              void paymentConfigQuery.refetch();
             }}
             tintColor={colors.brandAmber}
           />

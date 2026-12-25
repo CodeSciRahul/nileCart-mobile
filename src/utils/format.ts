@@ -1,32 +1,67 @@
+export const CURRENCY_CONFIG = {
+  currency: "UGX",
+  currencySymbol: "USh",
+  currencyName: "Ugandan Shilling",
+  countryCode: "UG",
+  locale: "en-UG",
+  timezone: "Africa/Kampala",
+  fractionDigits: 0,
+} as const;
+
+const ZERO_DECIMAL_CURRENCIES = new Set(["UGX", "RWF", "JPY", "KRW"]);
+
 const CURRENCY_SYMBOLS: Record<string, string> = {
-  UGX: "UGX ",
+  UGX: "USh",
   NGN: "₦",
-  KES: "KSh ",
+  KES: "KSh",
   GHS: "GH₵",
   USD: "$",
+  EUR: "€",
+  GBP: "£",
   INR: "₹",
 };
 
-export function formatMoney(amount: number | undefined | null, currency = "UGX") {
-  const code = currency?.toUpperCase?.() || "UGX";
-  const symbol = CURRENCY_SYMBOLS[code] || `${code} `;
-  const value = Number(amount);
+/**
+ * Format monetary values in Ugandan Shillings (`USh 5,000`).
+ * Preserves actual foreign gateway transaction currencies only when an explicit
+ * non-UGX currency code (such as `NGN`) is supplied.
+ */
+export function formatCurrency(
+  amount: number | undefined | null,
+  currency: string = CURRENCY_CONFIG.currency
+): string {
+  const rawCode = String(currency || CURRENCY_CONFIG.currency).trim();
+  const normalizedCode = rawCode.toUpperCase();
+  const isUgx =
+    !rawCode ||
+    normalizedCode === "UGX" ||
+    rawCode === "USh" ||
+    normalizedCode === "USH";
 
-  if (!Number.isFinite(value)) {
-    return `${symbol}0`;
+  const value = Number(amount);
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const sign = safeValue < 0 ? "-" : "";
+  const absValue = Math.abs(safeValue);
+
+  if (isUgx) {
+    const rounded = Math.round(absValue);
+    return `${sign}${CURRENCY_CONFIG.currencySymbol} ${rounded.toLocaleString("en-US")}`;
   }
 
-  const zeroDecimal = new Set(["UGX", "RWF", "JPY", "KRW"]).has(code);
-
-  const formatted = zeroDecimal
-    ? Math.round(value).toLocaleString()
-    : value.toLocaleString(undefined, {
+  const symbol = CURRENCY_SYMBOLS[normalizedCode] || rawCode;
+  const zeroDecimal = ZERO_DECIMAL_CURRENCIES.has(normalizedCode);
+  const formattedNumber = zeroDecimal
+    ? Math.round(absValue).toLocaleString("en-US")
+    : absValue.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });
 
-  return `${symbol}${formatted}`;
+  const spacer = symbol.length > 1 ? " " : "";
+  return `${sign}${symbol}${spacer}${formattedNumber}`;
 }
+
+export const formatMoney = formatCurrency;
 
 export function getImageUrl(
   image: unknown

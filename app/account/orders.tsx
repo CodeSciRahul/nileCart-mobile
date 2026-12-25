@@ -11,15 +11,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
 import { ChevronRight, Package, ShoppingBag, Star } from "lucide-react-native";
 import { queryKeys } from "@/constants/queryKeys";
-import { getMyOrders, getPaymentConfig } from "@/services/checkoutService";
+import { getMyOrders } from "@/services/checkoutService";
 import { useAuthStore } from "@/store/authStore";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { formatMoney, getOrderItemImage } from "@/utils/format";
+import { CURRENCY_CONFIG, formatMoney, getOrderItemImage } from "@/utils/format";
 import { colors, radius, shadows, spacing, textStyles, typography } from "@/theme";
 import { Button } from "@/components/ui/Button";
 import type { Order } from "@/types/models";
@@ -180,13 +180,7 @@ function OrderCard({
 function OrdersContent() {
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
 
   const ordersQuery = useInfiniteQuery({
     queryKey: queryKeys.orders({ paginated: true }),

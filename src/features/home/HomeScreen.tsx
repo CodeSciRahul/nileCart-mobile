@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/constants/queryKeys";
 import { getBanners, getHome, getProducts } from "@/services/productService";
 import { getSubCategories } from "@/services/categoryService";
-import { getPaymentConfig } from "@/services/checkoutService";
+import { CURRENCY_CONFIG } from "@/utils/format";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { HomeAnnouncementBar } from "@/components/home/HomeAnnouncementBar";
@@ -90,13 +90,7 @@ export function HomeScreen() {
     queryFn: getSubCategories,
   });
 
-  const paymentConfigQuery = useQuery({
-    queryKey: queryKeys.payment.config,
-    queryFn: getPaymentConfig,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const currency = paymentConfigQuery.data?.currency || "UGX";
+  const currency = CURRENCY_CONFIG.currency;
   const initialArrivals = useMemo(
     () => (arrivalsQuery.data?.products || []) as Product[],
     [arrivalsQuery.data?.products]

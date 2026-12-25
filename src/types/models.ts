@@ -323,6 +323,11 @@ export type WishlistResponse = {
   count?: number;
 };
 
+export type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
 export type Address = {
   _id: string;
   fullName: string;
@@ -333,6 +338,7 @@ export type Address = {
   city: string;
   state: string;
   country: string;
+  coordinates?: Coordinates;
   addressType: "Home" | "Work" | "Other";
   isDefault?: boolean;
 };
@@ -367,6 +373,59 @@ export type OrderItem = {
   };
 };
 
+export type ShipmentTracking = {
+  _id: string;
+  shipmentNumber: string;
+  type: "forward" | "return";
+  status: string;
+  seller?: {
+    _id?: string;
+    storeName?: string;
+    storeSlug?: string;
+  };
+  items?: OrderItem[];
+  trackingLink?: string | null;
+  driver?: {
+    name?: string;
+    phone?: string | null;
+    location?: {
+      latitude: number;
+      longitude: number;
+      updatedAt?: string;
+    } | null;
+  } | null;
+  deliveryOtp?: string | null;
+  estimatedDeliveryAt?: string | null;
+  scheduledDeliveryAt?: string | null;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  attemptCount?: number;
+  maxAttempts?: number;
+  failureReason?: string | null;
+  pod?: {
+    signatureUrl?: string;
+    imageUrls?: string[];
+    notes?: string;
+    completedAt?: string;
+  } | null;
+  statusHistory?: Array<{
+    status: string;
+    note?: string;
+    source?: string;
+    at?: string;
+  }>;
+};
+
+export type OrderTrackingResponse = {
+  success?: boolean;
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  shipments: ShipmentTracking[];
+};
+
 export type Order = {
   _id: string;
   orderNumber?: string;
@@ -375,11 +434,26 @@ export type Order = {
   orderStatus?: string;
   paymentMethod?: string;
   paymentStatus?: string;
+  flutterwave?: {
+    currency?: string;
+    txRef?: string;
+    transactionId?: string;
+    paidAt?: string;
+    channel?: string;
+    checkoutUrl?: string;
+  };
   total?: number;
   subtotal?: number;
   shippingFee?: number;
   discount?: number;
+  refundedAmount?: number;
   items?: OrderItem[];
+  shipments?: Array<{
+    _id: string;
+    shipmentNumber?: string;
+    type?: string;
+    status: string;
+  }>;
   shippingAddress?: {
     fullName?: string;
     mobileNumber?: string;
@@ -387,6 +461,7 @@ export type Order = {
     city?: string;
     state?: string;
     pincode?: string;
+    coordinates?: Coordinates;
   };
   createdAt?: string;
   cancelledAt?: string;

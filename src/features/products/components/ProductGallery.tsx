@@ -142,7 +142,7 @@ export function ProductGallery({
 }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const heroHeight = Math.min(Math.round(width * 1.12), 540);
+  const heroHeight = Math.min(Math.round(width * 1.25), Math.round(height * 0.58));
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
@@ -238,6 +238,7 @@ export function ProductGallery({
               <AppImage
                 uri={item}
                 alt={title}
+                contentFit="contain"
                 priority={index === 0 ? "high" : "normal"}
                 style={styles.heroImage}
               />
@@ -255,7 +256,7 @@ export function ProductGallery({
           <View
             style={[
               styles.topBadges,
-              { top: Math.max(insets.top, 8) + 58 },
+              { top: 58 },
             ]}
             pointerEvents="none"
           >
@@ -489,16 +490,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   heroContainer: {
-    backgroundColor: colors.imagePlaceholder,
+    backgroundColor: colors.surfaceWarm,
     position: "relative",
     overflow: "hidden",
   },
   heroImage: {
     width: "100%",
     height: "100%",
+    backgroundColor: colors.surfaceWarm,
   },
   bottomScrim: {
-    top: "76%",
+    top: "84%",
   },
   emptyHero: {
     backgroundColor: colors.imagePlaceholder,
