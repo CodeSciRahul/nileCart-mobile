@@ -64,6 +64,7 @@ export function AddressBottomSheet({
   const [country, setCountry] = useState("Uganda");
   const [addressType, setAddressType] = useState<"Home" | "Work" | "Other">("Home");
   const [isDefault, setIsDefault] = useState(false);
+  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -80,6 +81,7 @@ export function AddressBottomSheet({
     setCountry("Uganda");
     setAddressType("Home");
     setIsDefault(false);
+    setCoordinates(null);
     setIsLocating(false);
     setErrors({});
   };
@@ -97,6 +99,15 @@ export function AddressBottomSheet({
       setCountry(initialAddress.country || "Uganda");
       setAddressType(initialAddress.addressType || "Home");
       setIsDefault(Boolean(initialAddress.isDefault));
+      setCoordinates(
+        initialAddress.coordinates?.latitude != null &&
+          initialAddress.coordinates?.longitude != null
+          ? {
+              latitude: initialAddress.coordinates.latitude,
+              longitude: initialAddress.coordinates.longitude,
+            }
+          : null
+      );
       setErrors({});
     } else {
       resetForm();
@@ -140,6 +151,11 @@ export function AddressBottomSheet({
       }
 
       const geocoded = await Location.reverseGeocodeAsync({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+
+      setCoordinates({
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
       });
@@ -201,13 +217,13 @@ export function AddressBottomSheet({
     }
 
     const cleanMobile = mobileNumber.replace(/\D/g, "");
-    if (!/^[0-9]{10}$/.test(cleanMobile)) {
-      nextErrors.mobileNumber = "Enter a valid 10-digit mobile number";
+    if (!/^[0-9]{9,15}$/.test(cleanMobile)) {
+      nextErrors.mobileNumber = "Enter a valid mobile number (9-15 digits)";
     }
 
     const cleanPin = pincode.trim();
-    if (!/^[0-9]{5,6}$/.test(cleanPin)) {
-      nextErrors.pincode = "Enter a valid 5 or 6 digit pincode";
+    if (!/^[a-zA-Z0-9\-\s]{3,10}$/.test(cleanPin)) {
+      nextErrors.pincode = "Enter a valid postal / pincode";
     }
 
     if (!addressLine.trim() || addressLine.trim().length < 5) {
@@ -237,6 +253,7 @@ export function AddressBottomSheet({
         city: city.trim(),
         state: state.trim(),
         country: country.trim() || "Uganda",
+        ...(coordinates ? { coordinates } : {}),
         addressType,
         isDefault,
       };

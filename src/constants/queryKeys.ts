@@ -24,6 +24,7 @@ export const queryKeys = {
   profile: ["profile"] as const,
   orders: (params: Record<string, unknown> = {}) =>
     ["orders", params] as const,
+  orderTracking: (orderId: string) => ["orders", "tracking", orderId] as const,
   payment: {
     config: ["payment", "config"] as const,
   },

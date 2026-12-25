@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -18,10 +19,14 @@ import { Image } from "expo-image";
 import {
   CheckCircle2,
   ChevronLeft,
+  Clock,
   CreditCard,
+  ExternalLink,
   MapPin,
   Package,
+  Phone,
   RotateCcw,
+  ShieldCheck,
   Star,
   Truck,
   XCircle,
@@ -30,8 +35,12 @@ import { queryKeys } from "@/constants/queryKeys";
 import {
   cancelOrder,
   getOrderById,
+  getOrderTracking,
   getPaymentConfig,
+  requestOrderReturn,
+  rescheduleShipment,
 } from "@/services/checkoutService";
+import { TrackingWebViewModal } from "@/components/orders/TrackingWebViewModal";
 import { retryOnlinePayment } from "@/features/checkout/paymentFlow";
 import { useAuthStore } from "@/store/authStore";
 import { useUiStore } from "@/store/uiStore";
@@ -46,9 +55,27 @@ import type { Review } from "@/services/reviewService";
 import type { Order, OrderItem } from "@/types/models";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────────
+const PRE_PICKUP_STATUSES = new Set([
+  "pending",
+  "confirmed",
+  "packed",
+  "awaiting_assignment",
+  "rider_assigned",
+  "rider_accepted",
+  "heading_to_pickup",
+  "arrived_at_pickup",
+  "pickup_failed",
+]);
+
 function canCancel(order: Order) {
   const status = order.orderStatus || order.status;
-  if (!status || !["placed", "confirmed"].includes(status)) return false;
+  if (!status || ["cancelled", "returned", "delivered"].includes(status)) return false;
+  if (order.shipments?.length) {
+    return order.shipments
+      .filter((s) => s.type !== "return" && s.status !== "cancelled")
+      .every((s) => PRE_PICKUP_STATUSES.has(s.status));
+  }
+  if (!["placed", "confirmed"].includes(status)) return false;
   if (order.paymentMethod === "card" && order.paymentStatus === "paid") return false;
   return true;
 }
@@ -57,11 +84,34 @@ const STATUS_LABELS: Record<string, string> = {
   placed: "Order Placed",
   confirmed: "Confirmed",
   packed: "Packed",
+  partially_shipped: "Partially Shipped",
   shipped: "Shipped",
   out_for_delivery: "Out for Delivery",
+  partially_delivered: "Partially Delivered",
   delivered: "Delivered",
+  delivery_failed: "Delivery Attempt Failed",
   cancelled: "Cancelled",
   returned: "Returned",
+};
+
+const SHIPMENT_LABELS: Record<string, string> = {
+  pending: "Awaiting Seller",
+  confirmed: "Confirmed",
+  packed: "Packed & Ready",
+  awaiting_assignment: "Finding Rider",
+  rider_assigned: "Rider Assigned",
+  rider_accepted: "Rider Accepted",
+  heading_to_pickup: "Rider Heading to Store",
+  arrived_at_pickup: "Rider at Store",
+  picked_up: "Picked Up",
+  out_for_delivery: "Out for Delivery",
+  arrived_at_customer: "Rider Arrived",
+  delivered: "Delivered",
+  pickup_failed: "Pickup Delayed",
+  delivery_failed: "Delivery Failed",
+  rto_initiated: "Returning to Seller",
+  returned: "Returned",
+  cancelled: "Cancelled",
 };
 
 type StatusStyle = { bg: string; text: string; border: string; icon: typeof Package };
@@ -104,6 +154,11 @@ export default function OrderDetailRoute() {
   const [reason, setReason] = useState("");
   const busyRef = useRef(false);
   const [showCancelBlock, setShowCancelBlock] = useState(false);
+  const [trackingModal, setTrackingModal] = useState<{
+    visible: boolean;
+    url: string | null;
+    title: string;
+  }>({ visible: false, url: null, title: "Live Delivery Tracking" });
   const [reviewModalData, setReviewModalData] = useState<{
     visible: boolean;
     item: OrderItem | null;
@@ -118,6 +173,19 @@ export default function OrderDetailRoute() {
     queryKey: queryKeys.orders({ id: String(id) }),
     queryFn: () => getOrderById(String(id)),
     enabled: isAuthenticated && Boolean(id),
+  });
+
+  const trackingQuery = useQuery({
+    queryKey: queryKeys.orderTracking(String(id)),
+    queryFn: () => getOrderTracking(String(id)),
+    enabled: isAuthenticated && Boolean(id),
+    refetchInterval: (query) => {
+      const shipments = query.state.data?.shipments || [];
+      const isLive = shipments.some((s) =>
+        ["out_for_delivery", "arrived_at_customer", "heading_to_pickup"].includes(s.status)
+      );
+      return isLive ? 15000 : false;
+    },
   });
 
   const paymentConfigQuery = useQuery({
@@ -169,6 +237,45 @@ export default function OrderDetailRoute() {
     },
   });
 
+  const rescheduleMutation = useMutation({
+    mutationFn: ({ shipmentId }: { shipmentId: string }) => {
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      return rescheduleShipment(String(id), shipmentId, {
+        scheduledDeliveryAt: tomorrow,
+      });
+    },
+    onSuccess: async () => {
+      showToast("Delivery rescheduled for tomorrow", "success");
+      await trackingQuery.refetch();
+      await orderQuery.refetch();
+    },
+    onError: (error: unknown) => {
+      showToast(
+        error instanceof Error ? error.message : "Could not reschedule delivery.",
+        "error"
+      );
+    },
+  });
+
+  const returnMutation = useMutation({
+    mutationFn: ({ shipmentId }: { shipmentId: string }) =>
+      requestOrderReturn(String(id), {
+        shipmentId,
+        reason: "Customer requested return",
+      }),
+    onSuccess: async () => {
+      showToast("Return request submitted", "success");
+      await trackingQuery.refetch();
+      await orderQuery.refetch();
+    },
+    onError: (error: unknown) => {
+      showToast(
+        error instanceof Error ? error.message : "Could not request return.",
+        "error"
+      );
+    },
+  });
+
   if (!bootstrapped || authLoading) {
     return (
       <View style={styles.center}>
@@ -210,7 +317,12 @@ export default function OrderDetailRoute() {
   const statusMeta = getStatusMeta(status);
   const StatusIcon = statusMeta.icon;
   const statusLabel = STATUS_LABELS[status] || status;
-  const busy = cancelMutation.isPending || retryMutation.isPending;
+  const busy =
+    cancelMutation.isPending ||
+    retryMutation.isPending ||
+    rescheduleMutation.isPending ||
+    returnMutation.isPending;
+  const shipments = trackingQuery.data?.shipments || [];
   const showRetry =
     order.paymentMethod === "card" &&
     order.paymentStatus === "pending" &&
@@ -304,6 +416,153 @@ export default function OrderDetailRoute() {
                 );
               })}
             </View>
+          </View>
+        ) : null}
+
+        {/* ── Live Shipments & Tookan Delivery Cards ─────────────────────── */}
+        {shipments.length > 0 ? (
+          <View style={styles.card}>
+            <SectionLabel title={`Delivery Tracking (${shipments.length})`} />
+            {shipments.map((s) => {
+              const label = SHIPMENT_LABELS[s.status] || s.status;
+              const etaText = s.estimatedDeliveryAt
+                ? new Date(s.estimatedDeliveryAt).toLocaleString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : null;
+              return (
+                <View key={s._id} style={styles.shipmentBox}>
+                  <View style={styles.shipmentHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.shipmentTitle}>
+                        {s.seller?.storeName || s.shipmentNumber}
+                        {s.type === "return" ? " (Return)" : ""}
+                      </Text>
+                      <Text style={styles.shipmentSub}>{s.shipmentNumber}</Text>
+                    </View>
+                    <View style={styles.shipmentBadge}>
+                      <Text style={styles.shipmentBadgeText}>{label}</Text>
+                    </View>
+                  </View>
+
+                  {etaText && !["delivered", "cancelled", "returned"].includes(s.status) ? (
+                    <View style={styles.shipmentInfoRow}>
+                      <Clock size={13} color={colors.brandAmber} />
+                      <Text style={styles.shipmentInfoText}>Est. Delivery: {etaText}</Text>
+                    </View>
+                  ) : null}
+
+                  {s.driver?.name ? (
+                    <View style={styles.shipmentInfoRow}>
+                      <Truck size={13} color={colors.brandStone} />
+                      <Text style={styles.shipmentInfoText}>
+                        Rider: {s.driver.name}
+                      </Text>
+                      {s.driver.phone ? (
+                        <Pressable
+                          onPress={() => Linking.openURL(`tel:${s.driver?.phone}`)}
+                          style={styles.callChip}
+                        >
+                          <Phone size={11} color={colors.brandInk} />
+                          <Text style={styles.callChipText}>Call</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {s.deliveryOtp ? (
+                    <View style={styles.otpBanner}>
+                      <ShieldCheck size={15} color="#92400E" />
+                      <Text style={styles.otpText}>
+                        Delivery OTP: <Text style={styles.otpCode}>{s.deliveryOtp}</Text>
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {s.failureReason ? (
+                    <Text style={styles.failureText}>
+                      Notice: {s.failureReason}
+                    </Text>
+                  ) : null}
+
+                  <View style={styles.shipmentActions}>
+                    {s.trackingLink ? (
+                      <Pressable
+                        onPress={() =>
+                          setTrackingModal({
+                            visible: true,
+                            url: s.trackingLink || null,
+                            title: `Track ${s.shipmentNumber}`,
+                          })
+                        }
+                        style={styles.trackBtn}
+                      >
+                        <ExternalLink size={13} color={colors.brandInk} />
+                        <Text style={styles.trackBtnText}>Track Live on Map</Text>
+                      </Pressable>
+                    ) : null}
+
+                    {s.status === "delivery_failed" &&
+                    (s.attemptCount || 0) < (s.maxAttempts || 3) ? (
+                      <Pressable
+                        disabled={busy}
+                        onPress={() => rescheduleMutation.mutate({ shipmentId: s._id })}
+                        style={styles.secondaryBtn}
+                      >
+                        <Text style={styles.secondaryBtnText}>Reschedule Tomorrow</Text>
+                      </Pressable>
+                    ) : null}
+
+                    {s.type === "forward" && s.status === "delivered" ? (
+                      <Pressable
+                        disabled={busy}
+                        onPress={() =>
+                          Alert.alert(
+                            "Request Return?",
+                            "This will create a return pickup request for this shipment.",
+                            [
+                              { text: "Cancel", style: "cancel" },
+                              {
+                                text: "Request Return",
+                                onPress: () => returnMutation.mutate({ shipmentId: s._id }),
+                              },
+                            ]
+                          )
+                        }
+                        style={styles.secondaryBtn}
+                      >
+                        <Text style={styles.secondaryBtnText}>Request Return</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+
+                  {s.pod?.signatureUrl || (s.pod?.imageUrls?.length ?? 0) > 0 ? (
+                    <View style={styles.podRow}>
+                      {s.pod?.signatureUrl ? (
+                        <Pressable
+                          onPress={() =>
+                            Linking.openURL(s.pod?.signatureUrl || "")
+                          }
+                        >
+                          <Text style={styles.podLink}>View Signature POD</Text>
+                        </Pressable>
+                      ) : null}
+                      {s.pod?.imageUrls?.map((imgUrl, idx) => (
+                        <Pressable
+                          key={idx}
+                          onPress={() => Linking.openURL(imgUrl)}
+                        >
+                          <Text style={styles.podLink}>Delivery Photo #{idx + 1}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : null}
 
@@ -605,6 +864,14 @@ export default function OrderDetailRoute() {
         </View>
       </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* ── Live Tracking Map Modal ──────────────────────────────────────── */}
+      <TrackingWebViewModal
+        visible={trackingModal.visible}
+        url={trackingModal.url}
+        title={trackingModal.title}
+        onClose={() => setTrackingModal((m) => ({ ...m, visible: false }))}
+      />
 
       {/* ── Review Modal ─────────────────────────────────────────────────── */}
       {reviewModalData.visible && reviewModalData.item ? (
@@ -1076,6 +1343,138 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.bold,
     fontSize: 12.5,
     color: colors.foreground,
+    textDecorationLine: "underline",
+  },
+  shipmentBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+  },
+  shipmentHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  shipmentTitle: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 13.5,
+    color: colors.foreground,
+  },
+  shipmentSub: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 11,
+    color: colors.brandGray,
+  },
+  shipmentBadge: {
+    backgroundColor: colors.amberMuted,
+    borderColor: colors.amberBorder,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  shipmentBadgeText: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 11,
+    color: "#92400E",
+  },
+  shipmentInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  shipmentInfoText: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: 12.5,
+    color: colors.foreground,
+    flex: 1,
+  },
+  callChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandAmber,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+  },
+  callChipText: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 11,
+    color: colors.brandInk,
+  },
+  otpBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.amberMuted,
+    borderWidth: 1,
+    borderColor: colors.amberBorder,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+  },
+  otpText: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 12,
+    color: "#92400E",
+  },
+  otpCode: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 14,
+    letterSpacing: 1.5,
+  },
+  failureText: {
+    fontFamily: typography.fontFamily.medium,
+    fontSize: 12,
+    color: colors.destructive,
+  },
+  shipmentActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  trackBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.brandAmber,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+  },
+  trackBtnText: {
+    fontFamily: typography.fontFamily.bold,
+    fontSize: 12,
+    color: colors.brandInk,
+  },
+  secondaryBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.brandWhite,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+  },
+  secondaryBtnText: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 12,
+    color: colors.foreground,
+  },
+  podRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+    paddingTop: 4,
+  },
+  podLink: {
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: 12,
+    color: "#1D4ED8",
     textDecorationLine: "underline",
   },
 });

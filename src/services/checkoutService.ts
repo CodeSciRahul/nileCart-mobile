@@ -5,6 +5,7 @@ import type {
   Order,
   OrderResponse,
   OrdersResponse,
+  OrderTrackingResponse,
   PaymentConfig,
 } from "@/types/models";
 
@@ -65,6 +66,21 @@ export const getMyOrders = (params: Record<string, string | number> = {}) =>
 
 export const getOrderById = (orderId: string) =>
   apiClient.get(`/orders/${orderId}`) as Promise<OrderResponse>;
+
+export const getOrderTracking = (orderId: string) =>
+  apiClient.get(`/orders/${orderId}/tracking`) as Promise<OrderTrackingResponse>;
+
+export const rescheduleShipment = (
+  orderId: string,
+  shipmentId: string,
+  payload: { scheduledDeliveryAt?: string; scheduledPickupAt?: string }
+) =>
+  apiClient.post(`/orders/${orderId}/shipments/${shipmentId}/reschedule`, payload);
+
+export const requestOrderReturn = (
+  orderId: string,
+  payload: { shipmentId?: string; reason?: string }
+) => apiClient.post(`/orders/${orderId}/returns`, payload);
 
 export const cancelOrder = (orderId: string, reason?: string) =>
   apiClient.patch(`/orders/${orderId}/cancel`, {
