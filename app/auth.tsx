@@ -110,7 +110,7 @@ export default function AuthRoute() {
           </Text>
 
           <View style={styles.card}>
-            <AuthForm onSuccess={handleSuccess} autoFocus />
+            <AuthForm onSuccess={handleSuccess} autoFocus={false} />
           </View>
 
           <View style={styles.termsRow}>

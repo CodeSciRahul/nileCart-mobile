@@ -6,6 +6,13 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedScrollHandler,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -48,14 +55,67 @@ type Props = {
 
 export function ProductDetailScreen({ slug }: Props) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const showToast = useUiStore((s) => s.showToast);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<Animated.ScrollView>(null);
   const reviewsYRef = useRef(0);
   const storeYRef = useRef(0);
+
+  const lastScrollY = useSharedValue(0);
+  const headerVisibility = useSharedValue(1);
+  const [headerInteractive, setHeaderInteractive] = useState(true);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      const y = Math.max(0, event.contentOffset.y);
+      const dy = y - lastScrollY.value;
+      const maxScroll = Math.max(
+        0,
+        event.contentSize.height - event.layoutMeasurement.height
+      );
+
+      // Ignore bottom rubber-band bounce so the header doesn't flicker at page end
+      if (maxScroll > 20 && y >= maxScroll - 2) {
+        lastScrollY.value = y;
+        return;
+      }
+
+      if (y <= 20) {
+        if (headerVisibility.value !== 1) {
+          headerVisibility.value = withTiming(1, {
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+          });
+          runOnJS(setHeaderInteractive)(true);
+        }
+        lastScrollY.value = y;
+        return;
+      }
+
+      if (dy > 8 && y > 40) {
+        if (headerVisibility.value !== 0) {
+          headerVisibility.value = withTiming(0, {
+            duration: 200,
+            easing: Easing.out(Easing.cubic),
+          });
+          runOnJS(setHeaderInteractive)(false);
+        }
+        lastScrollY.value = y;
+      } else if (dy < -8) {
+        if (headerVisibility.value !== 1) {
+          headerVisibility.value = withTiming(1, {
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+          });
+          runOnJS(setHeaderInteractive)(true);
+        }
+        lastScrollY.value = y;
+      }
+    },
+  });
 
   const [selectedSku, setSelectedSku] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -333,7 +393,7 @@ export function ProductDetailScreen({ slug }: Props) {
   };
 
   if (productQuery.isLoading) {
-    const heroHeight = Math.min(Math.round(width * 1.12), 540);
+    const heroHeight = Math.min(Math.round(width * 1.25), Math.round(height * 0.58));
     return (
       <View style={styles.screen}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.skeletonWrap}>
@@ -378,10 +438,14 @@ export function ProductDetailScreen({ slug }: Props) {
         onToggleWishlist={handleToggleWishlist}
         onShare={handleShare}
         cartCount={cartCount}
+        visibility={headerVisibility}
+        interactive={headerInteractive}
       />
 
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
@@ -426,7 +490,14 @@ export function ProductDetailScreen({ slug }: Props) {
 
         <ProductOffers />
 
-        <ProductServices />
+        <ProductServices
+          productId={product._id}
+          sellerId={
+            typeof product.seller === "object"
+              ? product.seller?._id
+              : product.seller
+          }
+        />
 
         <ProductAccordion
           product={product}
@@ -469,7 +540,7 @@ export function ProductDetailScreen({ slug }: Props) {
           similarProducts={similarProducts}
           currency={currency}
         />
-      </ScrollView>
+      </Animated.ScrollView>
 
       <ProductBottomBar
         isWishlisted={isWishlisted}

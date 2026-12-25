@@ -87,6 +87,32 @@ export const cancelOrder = (orderId: string, reason?: string) =>
     reason: reason || "Cancelled by customer",
   }) as Promise<OrderResponse>;
 
+export type DeliveryCheckResponse = {
+  success?: boolean;
+  serviceable: boolean;
+  unresolved?: boolean;
+  source?: string;
+  locationLabel?: string;
+  regionName?: string;
+  activeRiders?: number;
+  availableRiders?: number;
+  deliveryType?: string;
+  estimatedDeliveryText?: string;
+  estimatedWindowLabel?: string;
+  codAvailable?: boolean;
+  freeShippingThreshold?: number;
+  message?: string;
+};
+
+export const checkDeliveryAvailability = (payload: {
+  query?: string;
+  latitude?: number;
+  longitude?: number;
+  productId?: string;
+  sellerId?: string;
+}) =>
+  apiClient.post("/orders/delivery/check", payload) as Promise<DeliveryCheckResponse>;
+
 export const getPaymentConfig = () =>
   apiClient.get("/payments/config") as Promise<PaymentConfig>;
 

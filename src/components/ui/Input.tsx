@@ -1,5 +1,14 @@
-import { forwardRef, useState } from "react";
 import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import {
+  InteractionManager,
+  Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -8,7 +17,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
-import { colors, radius, shadows, spacing, typography } from "@/theme";
+import { colors, radius, spacing, typography } from "@/theme";
 
 export type InputProps = TextInputProps & {
   label?: string;
@@ -31,18 +40,44 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
     rightSlot,
     style,
     editable = true,
+    autoFocus = false,
     onFocus,
     onBlur,
     ...rest
   },
   ref
 ) {
+  const innerRef = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
+
+  useImperativeHandle(ref, () => innerRef.current as TextInput, []);
+
+  // Defer autoFocus until navigation/modal transitions complete so Fabric does not drop IME focus.
+  useEffect(() => {
+    if (!autoFocus || !editable) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(() => {
+        innerRef.current?.focus();
+      }, 150);
+    });
+    return () => {
+      task.cancel();
+      if (timer) clearTimeout(timer);
+    };
+  }, [autoFocus, editable]);
+
+  const focusInput = () => {
+    if (!editable) return;
+    innerRef.current?.focus();
+  };
 
   return (
     <View style={containerStyle}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View
+      <Pressable
+        accessibilityRole="none"
+        onPress={focusInput}
         style={[
           styles.field,
           focused && styles.fieldFocused,
@@ -51,9 +86,13 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           fieldStyle,
         ]}
       >
-        {leftSlot ? <View style={styles.leftSlot}>{leftSlot}</View> : null}
+        {leftSlot ? (
+          <View pointerEvents="none" style={styles.leftSlot}>
+            {leftSlot}
+          </View>
+        ) : null}
         <TextInput
-          ref={ref}
+          ref={innerRef}
           editable={editable}
           placeholderTextColor={colors.mutedForeground}
           onFocus={(e) => {
@@ -73,7 +112,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           {...rest}
         />
         {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
-      </View>
+      </Pressable>
       {error ? (
         <Text style={styles.error} accessibilityRole="alert">
           {error}
@@ -106,7 +145,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.ring,
     backgroundColor: colors.brandWhite,
-    ...shadows.xs,
   },
   fieldDisabled: {
     backgroundColor: colors.surface,
@@ -127,10 +165,13 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    alignSelf: "stretch",
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.size.md,
     color: colors.foreground,
-    paddingVertical: spacing.md,
+    paddingVertical: Platform.OS === "ios" ? spacing.md : spacing.sm + 2,
     includeFontPadding: false,
   },
   inputMultiline: {
